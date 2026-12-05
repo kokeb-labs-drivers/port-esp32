@@ -30,7 +30,7 @@ public:
     return sent && (count_ < 5U);
   }
   void Cleanup() noexcept {
-    g_flags.Set(0x1U);
+    static_cast<void>(g_flags.Set(0x1U));
   }
 
 private:

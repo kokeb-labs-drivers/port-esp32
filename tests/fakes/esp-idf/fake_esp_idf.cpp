@@ -73,8 +73,8 @@ struct State {
   std::vector<PendingHook> hooks;
   std::map<std::string, uint32_t> calls;
   uint64_t now{0U};
-  UBaseType_t irq_level{0U};   // the interrupt mask: 0 = open
-  UBaseType_t irq_peak{0U};    // the highest level since Reset()
+  UBaseType_t irq_level{0U}; // the interrupt mask: 0 = open
+  UBaseType_t irq_peak{0U};  // the highest level since Reset()
   uint64_t step{1U};
   std::array<Pin, kPins> pins{};
   bool isr_service{false};
