@@ -636,6 +636,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#atomics-and-the-interrupt-mask-pair" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Atomics and the interrupt-mask pair
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tick-rate-and-sdk-options" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -998,6 +1009,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#atomics-and-the-interrupt-mask-pair" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Atomics and the interrupt-mask pair
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tick-rate-and-sdk-options" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1183,6 +1205,52 @@ capability macros (<code>soc/soc_caps.h</code>) in the boundary files only; the 
 </tr>
 </tbody>
 </table>
+<h2 id="atomics-and-the-interrupt-mask-pair">Atomics and the interrupt-mask pair<a class="headerlink" href="#atomics-and-the-interrupt-mask-pair" title="Permanent link">&para;</a></h2>
+<p>kb-core's read-modify-write helpers (<code>kb/utils/atomic_rmw.hpp</code>, kb-core ADR-0039) use the core's atomic instructions
+where it has them and otherwise call <code>kb_port_irq_save()</code> and <code>kb_port_irq_restore()</code>, which a port defines. This
+port defines them in <code>src/boundary/irq.cpp</code> for every target, over FreeRTOS's <code>portSET_INTERRUPT_MASK_FROM_ISR</code> and
+<code>portCLEAR_INTERRUPT_MASK_FROM_ISR</code>: usable from a task and from an interrupt handler, nesting (the state is the
+level it replaced), no lock. They are called only on a core without atomic instructions:</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Core</th>
+<th>Atomic instructions</th>
+<th>Uses the pair</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>esp32</code>, <code>esp32s3</code></td>
+<td>Xtensa LX6, LX7 (dual core)</td>
+<td>yes (S32C1I)</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>esp32s2</code></td>
+<td>Xtensa LX7</td>
+<td>yes (S32C1I)</td>
+<td>no (see the note)</td>
+</tr>
+<tr>
+<td><code>esp32c3</code></td>
+<td>RV32IMC</td>
+<td>no</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>esp32c6</code>, <code>esp32h2</code>, <code>esp32p4</code></td>
+<td>RV32IMAC and later</td>
+<td>yes (A extension)</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>The pair masks the interrupts of one core, which is right on every target that uses it (ESP32-C3 and ESP32-C2 have
+one core). Interrupts above FreeRTOS's maximum level are not masked and must not use kb code. The ESP32-S2 row has not
+been checked against the toolchain's <code>XCHAL_HAVE_S32C1I</code>; if the core lacks it, kb-core's helper would call a
+libatomic function (ESP-IDF supplies one), not this pair.</p>
 <h2 id="tick-rate-and-sdk-options">Tick rate and SDK options<a class="headerlink" href="#tick-rate-and-sdk-options" title="Permanent link">&para;</a></h2>
 <p>The port works at any FreeRTOS tick rate from 1 Hz to 1000 Hz: every millisecond value is converted to ticks
 rounded up (plus one where ESP-IDF converts again), and a <code>static_assert</code> in each boundary file checks the range

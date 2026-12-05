@@ -1029,9 +1029,21 @@
 <td>Every contract once: clock, busy wait, log, GPIO toggle, PWM, ADC, I2C and SPI bus bring-up, CAN in no-ack mode, UART</td>
 <td>None (a wire TX to RX makes the UART a loopback)</td>
 </tr>
+<tr>
+<td><code>kb_utils_smoke</code></td>
+<td>kb-core's <code>kb::utils</code> on a target: CRC check values, byte packing, checked arithmetic, wrap-safe time, logged once</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>kb_rtos_smoke</code></td>
+<td>kb-core's <code>kb::rtos</code> over FreeRTOS: a thread on a 10 ms grid, queue, mutex, event flags, timer, sleeps, logged once</td>
+<td>None</td>
+</tr>
 </tbody>
 </table>
-<p>The example is the port alone: no chip driver is pulled in. Chip drivers are bound to the port through the kb
+<p>The smoke apps came from kb-core's in-tree ESP32 port and prove kb-core's own parts on a target; they do not use the
+port. They build the same way: <code>-DAPP_TYPE=kb_rtos_smoke -DAPP_SOURCE_FILE=kb_rtos_smoke.cpp</code>.</p>
+<p>The port example is the port alone: no chip driver is pulled in. Chip drivers are bound to the port through the kb
 contracts (see <a href="../getting-started/">Getting started</a>); their own repositories carry the examples.</p>
 <h2 id="build">Build<a class="headerlink" href="#build" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">cd</span><span class="w"> </span>examples/esp32
