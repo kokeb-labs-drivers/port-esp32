@@ -7,11 +7,12 @@
  * pointers, made from any type that satisfies the contract and itself `static_assert`ed against it.
  * It is how a HAL chooses an implementation at run time without a virtual function or a heap.
  *
- * This header is kb-core's one recorded library deviation, DEV-KBC-004 (MISRA C++:2023 Rule 8.2.6):
- * each table entry converts the `void*` context back to the type the table was built for. The
- * conversion is confined here: the context and the table are set together by one constructor
- * template constrained by the concept, and each constructor `static_assert`s that the table it
- * takes was generated for the same type, so a context can only reach the functions of its own type.
+ * Each table entry converts the `void*` context back to the type the table was built for with
+ * kb::detail::ContextAs (kb/utils/type_erasure.hpp), kb-core's one recorded library deviation,
+ * DEV-KBC-004 (MISRA C++:2023 Rule 8.2.6). The context and the table are set together by one
+ * constructor template constrained by the concept, and each constructor `static_assert`s that the
+ * table it takes was generated for the same type, so a context can only reach the functions of its
+ * own type.
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
@@ -36,33 +37,18 @@
 #include "kb/interfaces/time.hpp"
 #include "kb/interfaces/types.hpp"
 #include "kb/interfaces/uart.hpp"
+#include "kb/interfaces/watchdog.hpp"
+#include "kb/utils/fault_journal.hpp"
 #include "kb/utils/result.hpp"
 #include "kb/utils/status.hpp"
 #include "kb/utils/time.hpp"
+#include "kb/utils/type_erasure.hpp"
 
 namespace kb::iface {
 
 namespace detail {
-
-/**
- * @brief A *Ref's context back as the type its function table was built for: the one conversion of
- * DEV-KBC-004.
- * @tparam T The implementation type; only a table generated for T calls this with a context made
- * from a T.
- */
-template <typename T>
-[[nodiscard]] T& ContextAs(void* self) noexcept {
-  // codeql::misra_deviation_next_line(DEV-KBC-004)
-  return *static_cast<T*>(self);
-}
-
-/** @brief The const form of ContextAs, for the const members (LastFailure, FullScale, Now). */
-template <typename T>
-[[nodiscard]] const T& ContextAs(const void* self) noexcept {
-  // codeql::misra_deviation_next_line(DEV-KBC-004)
-  return *static_cast<const T*>(self);
-}
-
+// The one conversion of DEV-KBC-004, shared with product HALs' application-facing *Ref values.
+using kb::detail::ContextAs;
 } // namespace detail
 
 // --- I2C
@@ -631,13 +617,68 @@ private:
 
 static_assert(LogSink<LogSinkRef>, "LogSinkRef satisfies the contract it erases");
 
+// --- WATCHDOG (ADR-0037)
+// ---------------------------------------------------------------------------------------------------
+/** @brief The function table behind a WatchdogRef. */
+struct WatchdogOps {
+  kb::Status (*arm)(void* self, kb::Milliseconds window) noexcept;  ///< Arm.
+  void (*kick)(void* self) noexcept;                                ///< Kick.
+  kb::utils::ResetReason (*reset_cause)(const void* self) noexcept; ///< ResetCause.
+};
+
+namespace detail {
+/// The WatchdogOps of an implementation type T.
+template <Watchdog T>
+inline constexpr WatchdogOps kWatchdogOps{
+    .arm = [](void* self,
+              kb::Milliseconds window) noexcept { return detail::ContextAs<T>(self).Arm(window); },
+    .kick = [](void* self) noexcept { detail::ContextAs<T>(self).Kick(); },
+    .reset_cause =
+        [](const void* self) noexcept { return detail::ContextAs<T>(self).ResetCause(); },
+};
+} // namespace detail
+
+/** @brief A non-owning, run-time chosen reference to any Watchdog. */
+class WatchdogRef {
+public:
+  /** @brief The referenced object (copies of a WatchdogRef refer to the same one). */
+  [[nodiscard]] const void* Context() const noexcept {
+    return self_;
+  }
+  /** @brief Refers to `dog`, which must outlive the reference. */
+  template <Watchdog T>
+    requires(!std::same_as<std::remove_cvref_t<T>, WatchdogRef>)
+  constexpr explicit WatchdogRef(T& dog) noexcept : self_(&dog), ops_(&detail::kWatchdogOps<T>) {
+    static_assert(Watchdog<T>, "the table and the context are made for the same type");
+  }
+  /** @brief Watchdog::Arm. */
+  [[nodiscard]] kb::Status Arm(kb::Milliseconds window) noexcept {
+    return ops_->arm(self_, window);
+  }
+  /** @brief Watchdog::Kick. */
+  void Kick() noexcept {
+    ops_->kick(self_);
+  }
+  /** @brief Watchdog::ResetCause. */
+  [[nodiscard]] kb::utils::ResetReason ResetCause() const noexcept {
+    return ops_->reset_cause(self_);
+  }
+
+private:
+  void* self_;
+  const WatchdogOps* ops_;
+};
+
+static_assert(Watchdog<WatchdogRef>, "WatchdogRef satisfies the contract it erases");
+
 static_assert(
     std::is_trivially_copyable_v<I2cBusRef> && std::is_trivially_copyable_v<SpiDeviceRef> &&
         std::is_trivially_copyable_v<UartPortRef> && std::is_trivially_copyable_v<GpioOutputRef> &&
         std::is_trivially_copyable_v<GpioInputRef> && std::is_trivially_copyable_v<AdcChannelRef> &&
         std::is_trivially_copyable_v<PwmOutputRef> && std::is_trivially_copyable_v<CanBusRef> &&
         std::is_trivially_copyable_v<MonotonicClockRef> &&
-        std::is_trivially_copyable_v<BusyWaitRef> && std::is_trivially_copyable_v<LogSinkRef>,
+        std::is_trivially_copyable_v<BusyWaitRef> && std::is_trivially_copyable_v<LogSinkRef> &&
+        std::is_trivially_copyable_v<WatchdogRef>,
     "a *Ref is a plain pair of pointers: copying it copies the reference, never wraps it");
 
 } // namespace kb::iface

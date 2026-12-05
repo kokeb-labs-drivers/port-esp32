@@ -24,6 +24,7 @@ layout:
   cmake: cmake
   catalog: catalog
   docs: docs
+  bindings: dts/bindings
 
 # old path: the layout name it became (older layouts keep their line here so stale references stay detectable).
 retired:
@@ -74,6 +75,7 @@ root_dirs:
   - configurator
   - deviations
   - docs
+  - dts
   - examples
   - tests
   - third_party
@@ -85,5 +87,6 @@ root_files:
   - CHANGELOG.md
   - CMakeLists.txt
   - LICENSE
+  - NOTICE
   - README.md
   - kb.yml

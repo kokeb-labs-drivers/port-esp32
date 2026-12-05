@@ -1,4 +1,4 @@
-# kb-core: utils, rtos, dma, interfaces and handlers, one version (cmake/kb_version.cmake). Host build:
+# kb-core: utils, rtos, dma, interfaces, handlers and runtime, one version (cmake/kb_version.cmake). Host build:
 #   cmake -S . -B build                       KB_MCU=HOST, KB_RTOS=NONE, every part, no driver
 #   cmake -S . -B build -DKB_PARTS=rtos       one part and its dependencies (utils)
 #   cmake -S . -B build -DKB_ENABLE_PF1550=ON a driver binding (needs the pf1550 driver checkout, see
@@ -39,7 +39,7 @@ if(ESP_PLATFORM)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/kb_version.cmake")
-project(kb_core VERSION ${KB_VERSION} DESCRIPTION "kb-core: utils, RTOS, DMA, interfaces and handlers" LANGUAGES CXX)
+project(kb_core VERSION ${KB_VERSION} DESCRIPTION "kb-core: utils, RTOS, DMA, interfaces, handlers and runtime" LANGUAGES CXX)
 
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/kb_language.cmake")
 set(CMAKE_CXX_STANDARD ${KB_CPP_STANDARD})

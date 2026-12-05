@@ -6,7 +6,7 @@
 #   KB_RTOS              NONE (default on HOST) | HOST (std::thread, PC tests) | FREERTOS (default on ESP32) |
 #                        THREADX (Eclipse ThreadX, ADR-0015: needs KB_THREADX_INCLUDE_DIRS or KB_THREADX_PORT,
 #                        components/lib/rtos/backends/threadx/README.md)
-#   KB_PARTS             any of utils;rtos;dma;interfaces;handlers (default: all); dependencies are added
+#   KB_PARTS             any of utils;rtos;dma;interfaces;handlers;runtime (default: all); dependencies are added
 #   KB_ENABLE_<DRIVER>   ON to bind a driver (names in cmake/kb_drivers.cmake); adds the handlers part
 #   KB_DRIVER_<DRIVER>_DIR  where that driver's checkout is (default: <drivers folder>/driver-<slug>; the folders
 #                        are named in tools/layout/paths.yml)
@@ -116,12 +116,13 @@ foreach(_name IN LISTS KB_ENABLED_DRIVERS)
 endforeach()
 
 # -- Parts (dependency closure, in dependency order) -----------------------------------------------------------------
-set(_KB_ALL_PARTS utils rtos dma interfaces handlers)
+set(_KB_ALL_PARTS utils rtos dma interfaces handlers runtime)
 set(_KB_DEPS_utils "")
 set(_KB_DEPS_rtos utils)
 set(_KB_DEPS_dma utils)
 set(_KB_DEPS_interfaces rtos utils)
 set(_KB_DEPS_handlers interfaces rtos utils)
+set(_KB_DEPS_runtime handlers interfaces rtos utils)
 if(NOT DEFINED KB_PARTS OR KB_PARTS STREQUAL "")
   set(KB_PARTS ${_KB_ALL_PARTS})
 endif()

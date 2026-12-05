@@ -73,6 +73,10 @@ struct ThreadConfig {
   uint32_t priority{1U};  ///< Backend priority; higher runs first.
   Milliseconds period{
       0U}; ///< Step period on a fixed grid; 0 runs steps back to back (yielding between).
+  /// Core to pin the thread to, or -1 for no affinity. Pinned on backends that have core affinity
+  /// (ESP-IDF FreeRTOS); ignored on the others (ThreadX, none, host std::thread). On a backend with
+  /// affinity, Start() fails with InvalidArgument for any value but -1 or a valid core index.
+  int8_t core{-1};
 };
 
 /** @brief Run-time statistics of a thread, read with Thread::Stats(). */
@@ -121,6 +125,9 @@ public:
       status = kb::Status::AlreadyStarted;
     } else if (config.name == nullptr) {
       status = kb::Status::InvalidArgument;
+    } else if ((config.core < -1) ||
+               ((backend::CoreCount() > 0) && (static_cast<int>(config.core) >= backend::CoreCount()))) {
+      status = kb::Status::InvalidArgument; // no silent ignore where the backend has affinity
     } else if ((!wake_.IsCreated()) && (!wake_.Create(1U, 0U).IsOk())) {
       status = kb::Status::Fault;
     } else {
@@ -133,6 +140,7 @@ public:
       params.stack_bytes = StackBytes;
       params.name = config.name;
       params.priority = config.priority;
+      params.pin_core = config.core;
       status = backend::ThreadCreate(storage_, params);
       if (status != kb::Status::Ok) {
         state_.store(static_cast<uint8_t>(ThreadState::Idle), std::memory_order_release);
