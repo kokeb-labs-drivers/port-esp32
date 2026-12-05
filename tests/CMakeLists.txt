@@ -45,7 +45,7 @@ endfunction()
 
 kb_port_esp32_test(kb_port_esp32_tests
   SOURCES test_error.cpp test_i2c.cpp test_spi.cpp test_uart.cpp test_gpio.cpp test_adc.cpp test_pwm.cpp test_can.cpp
-          test_time.cpp test_log.cpp test_contracts.cpp test_spi_dma.cpp test_adc_stream.cpp test_dma.cpp
+          test_time.cpp test_irq.cpp test_log.cpp test_contracts.cpp test_spi_dma.cpp test_adc_stream.cpp test_dma.cpp
   LIBS kb_port_esp32_full)
 kb_port_esp32_test(kb_port_esp32_minimal_tests SOURCES test_minimal.cpp LIBS kb_port_esp32_minimal)
 

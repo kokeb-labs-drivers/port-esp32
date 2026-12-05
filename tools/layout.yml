@@ -21,3 +21,6 @@ internal:
 # Files of src/boundary/ whose stem is not a public header.
 boundary_extra:
   no_can: the stand-in for can.cpp on chips without a TWAI controller (CMakeLists.txt picks one of the two)
+  irq: >-
+    the interrupt-mask pair kb_port_irq_save and kb_port_irq_restore that kb-core's read-modify-write helpers call on
+    a core without atomic instructions (kb-core ADR-0039); two C functions, no public header

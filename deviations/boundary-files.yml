@@ -23,6 +23,9 @@ boundary_files:
   - path: src/boundary/i2c.cpp
     sdk: esp-idf
     status: present
+  - path: src/boundary/irq.cpp
+    sdk: esp-idf
+    status: present
   - path: src/boundary/log.cpp
     sdk: esp-idf
     status: present

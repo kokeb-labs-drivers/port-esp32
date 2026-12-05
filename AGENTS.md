@@ -14,7 +14,8 @@ handbook at level `high` (`.kokeb/handbook.yml`).
   `sdk.hpp` (the seam to the boundary), `claims.*` (pin, controller and slot claims) and `caller_record.cpp`
   (per-task outcomes), used by several of these files.
 - `src/boundary/<component>.cpp`: the SDK boundary, one file per SDK component (`i2c`, `spi`, `uart`, `gpio`, `adc`,
-  `pwm`, `can` or its stand-in `no_can`, `time`, `log`, `error`), the only files that include ESP-IDF headers
+  `pwm`, `can` or its stand-in `no_can`, `time`, `log`, `error`, and `irq`, the interrupt-mask pair of kb-core's
+  atomics), the only files that include ESP-IDF headers
   (`deviations/boundary-files.yml`). `tools/check_layout.py` (preflight, ctest) keeps header, source and
   boundary file in step: a new peripheral adds `inc/.../<x>.hpp`, `src/<x>.cpp` and `src/boundary/<x>.cpp`.
 - `tests/`: host tests; `tests/fakes/esp-idf/` fakes every SDK function the boundary files call.

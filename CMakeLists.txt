@@ -17,7 +17,8 @@ set(KB_PORT_ESP32_LOGIC_SOURCES
 # (deviations/boundary-files.yml).
 set(KB_PORT_ESP32_BOUNDARY_SOURCES
     src/boundary/adc.cpp src/boundary/dma.cpp src/boundary/error.cpp src/boundary/gpio.cpp src/boundary/i2c.cpp
-    src/boundary/log.cpp src/boundary/pwm.cpp src/boundary/spi.cpp src/boundary/time.cpp src/boundary/uart.cpp)
+    src/boundary/irq.cpp src/boundary/log.cpp src/boundary/pwm.cpp src/boundary/spi.cpp src/boundary/time.cpp
+    src/boundary/uart.cpp)
 # CAN: the TWAI boundary on chips that have the controller, else the stub that reports Unsupported.
 set(KB_PORT_ESP32_CAN_SOURCE src/boundary/can.cpp)
 set(KB_PORT_ESP32_NO_CAN_SOURCE src/boundary/no_can.cpp)

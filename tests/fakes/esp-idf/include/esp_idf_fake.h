@@ -101,6 +101,11 @@ typedef unsigned int UBaseType_t;
 #define pdTRUE 1
 #define pdFALSE 0
 #define portMAX_DELAY ((TickType_t)0xFFFFFFFFU)
+/* The interrupt mask of FreeRTOS's port layer: a level, 0 = nothing masked. */
+UBaseType_t xPortSetInterruptMaskFromISR(void);
+void vPortClearInterruptMaskFromISR(UBaseType_t prev_level);
+#define portSET_INTERRUPT_MASK_FROM_ISR() xPortSetInterruptMaskFromISR()
+#define portCLEAR_INTERRUPT_MASK_FROM_ISR(prev_level) vPortClearInterruptMaskFromISR(prev_level)
 typedef struct fake_queue* QueueHandle_t;
 BaseType_t xQueueReceive(QueueHandle_t queue, void* item, TickType_t ticks);
 UBaseType_t uxQueueMessagesWaiting(QueueHandle_t queue);
