@@ -1,4 +1,4 @@
-# kb::interfaces: the contracts (C++20 concepts and *Ref values, ADR-0006) over kb::rtos and kb::utils, and the
+# kb::interfaces: the contracts (C++20 concepts and *Ref values, ADR-0006) over kb::utils (no kb::rtos header), and the
 # platform-free host test port in host/ (components/lib/interfaces/README.md). MCU ports are separate CMake projects in
 # components/ports/<mcu>/ (ADR-0007) and are never added from here. Only the HAL, kb::handlers and the MCU ports use this target.
 # SPDX-License-Identifier: MIT

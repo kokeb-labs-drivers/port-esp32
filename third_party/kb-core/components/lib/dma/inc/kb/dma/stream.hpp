@@ -570,8 +570,10 @@ private:
     bool fallback{false};
   };
 
+  // Every counter has one writer: the producer's (one context) or the owner's (ADR-0039), so a
+  // load and a store, no read-modify-write.
   static void bump(std::atomic<uint32_t>& counter) noexcept {
-    static_cast<void>(counter.fetch_add(1U, std::memory_order_relaxed));
+    counter.store(counter.load(std::memory_order_relaxed) + 1U, std::memory_order_relaxed);
   }
 
   [[nodiscard]] static constexpr std::size_t nextIndex(std::size_t index) noexcept {

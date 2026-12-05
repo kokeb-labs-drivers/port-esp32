@@ -57,6 +57,7 @@
 #include "kb/dma/cache.hpp"
 #include "kb/dma/completion.hpp"
 #include "kb/dma/region.hpp"
+#include "kb/utils/atomic_rmw.hpp"
 #include "kb/utils/status.hpp"
 
 namespace kb::dma {
@@ -124,7 +125,7 @@ private:
   friend class Lease;
 
   static void bump(std::atomic<uint32_t>& counter) noexcept {
-    static_cast<void>(counter.fetch_add(1U, std::memory_order_relaxed));
+    static_cast<void>(kb::utils::FetchAdd(counter, 1U, std::memory_order_relaxed));
   }
 
   std::atomic<BufferState> state_{BufferState::Cpu};

@@ -57,6 +57,10 @@ if(Python3_Interpreter_FOUND)
   # The vulnerability scan and its renderer, answered from fixtures (no network) and checked against the snapshot.
   add_test(NAME kb_vuln_unit COMMAND ${Python3_EXECUTABLE} ${KB_TOOLS_DIR}/vuln/tests/run.py)
   set_tests_properties(kb_vuln_unit PROPERTIES LABELS tools)
+  # The interface-change check (ADR-0040), on its fixtures; the check itself needs a pull request's base, so CI and the
+  # preflight run it, not ctest.
+  add_test(NAME kb_lint_unit COMMAND ${Python3_EXECUTABLE} ${KB_TOOLS_DIR}/lint/tests/run.py)
+  set_tests_properties(kb_lint_unit PROPERTIES LABELS tools)
   add_test(NAME kb_examples_index COMMAND ${Python3_EXECUTABLE} ${KB_TOOLS_DIR}/examples/examples.py check)
   set_tests_properties(kb_examples_index PROPERTIES LABELS tools)
 endif()

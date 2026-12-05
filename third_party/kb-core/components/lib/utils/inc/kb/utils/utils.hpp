@@ -16,6 +16,7 @@
 #include "kb/utils/outcome.hpp"
 #include "kb/utils/presence.hpp"
 #include "kb/utils/reading.hpp"
+#include "kb/utils/reset_reason.hpp"
 #include "kb/utils/result.hpp"
 #include "kb/utils/ring_buffer.hpp"
 #include "kb/utils/span.hpp"

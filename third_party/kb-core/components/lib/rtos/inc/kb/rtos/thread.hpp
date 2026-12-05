@@ -312,7 +312,8 @@ private:
     if (period_.Count() == 0U) {
       backend::Yield();
     } else if (!grid.Wait(period_)) {
-      static_cast<void>(overruns_.fetch_add(1U, std::memory_order_relaxed));
+      // One writer (this thread): load and store, no read-modify-write (ADR-0039).
+      overruns_.store(overruns_.load(std::memory_order_relaxed) + 1U, std::memory_order_relaxed);
     } else {
       // On time: nothing to record.
     }
@@ -324,7 +325,8 @@ private:
     if (clipped > max_step_us_.load(std::memory_order_relaxed)) {
       max_step_us_.store(clipped, std::memory_order_relaxed);
     }
-    static_cast<void>(steps_.fetch_add(1U, std::memory_order_relaxed));
+    steps_.store(steps_.load(std::memory_order_relaxed) + 1U,
+                 std::memory_order_relaxed); // one writer
   }
 
   detail::ThreadStorage storage_{};

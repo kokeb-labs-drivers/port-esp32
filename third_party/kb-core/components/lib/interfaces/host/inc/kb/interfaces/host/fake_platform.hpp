@@ -17,7 +17,7 @@
 
 #include "kb/interfaces/host/fake_pins.hpp"
 #include "kb/interfaces/watchdog.hpp"
-#include "kb/utils/fault_journal.hpp"
+#include "kb/utils/reset_reason.hpp"
 #include "kb/utils/status.hpp"
 #include "kb/utils/time.hpp"
 

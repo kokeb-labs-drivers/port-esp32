@@ -16,6 +16,9 @@
  * kb::Reading<int32_t> r = kb::NewSample(last, raw_mbar, kb::Quality::Ok, now);
  * @endcode
  *
+ * Experimental, like kb::runtime: the API may change in any release candidate without a deprecation
+ * period (components/lib/runtime/README.md, docs/versioning.md).
+ *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
  */

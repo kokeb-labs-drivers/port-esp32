@@ -16,6 +16,9 @@
  * written field by field; `Pending` carries `NotReady`, so code that looks only at the status
  * never takes it for a finished effect.
  *
+ * Experimental, like kb::runtime: the API may change in any release candidate without a deprecation
+ * period (components/lib/runtime/README.md, docs/versioning.md).
+ *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The kb-core authors
  */

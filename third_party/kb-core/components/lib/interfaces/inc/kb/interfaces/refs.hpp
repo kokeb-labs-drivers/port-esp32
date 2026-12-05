@@ -38,7 +38,7 @@
 #include "kb/interfaces/types.hpp"
 #include "kb/interfaces/uart.hpp"
 #include "kb/interfaces/watchdog.hpp"
-#include "kb/utils/fault_journal.hpp"
+#include "kb/utils/reset_reason.hpp"
 #include "kb/utils/result.hpp"
 #include "kb/utils/status.hpp"
 #include "kb/utils/time.hpp"
