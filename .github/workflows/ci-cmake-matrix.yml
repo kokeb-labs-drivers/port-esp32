@@ -1,7 +1,7 @@
 ---
 # The ESP32 examples and the DMA bench apps built in the ESP-IDF v5.5 container: port_selftest (the port and
-# kb-core) for every ESP32 target, the bench apps (tests/target/dma) for the bench chips. Calls kokeb-labs/ci-tools
-# ru-cmake-matrix.
+# kb-core) for every ESP32 target, kb-core's smoke apps (kb_utils_smoke, kb_rtos_smoke) for ESP32-C3 and ESP32-C6,
+# the bench apps (tests/target/dma) for the bench chips. Calls kokeb-labs/ci-tools ru-cmake-matrix.
 name: ESP32 examples
 
 on:
@@ -37,7 +37,15 @@ jobs:
          {"name": "esp32h2", "toolchain": "esp-idf:esp32h2",
           "cmake_args": "-DIDF_TARGET=esp32h2 -DAPP_TYPE=port_selftest -DAPP_SOURCE_FILE=port_selftest.cpp"},
          {"name": "esp32p4", "toolchain": "esp-idf:esp32p4",
-          "cmake_args": "-DIDF_TARGET=esp32p4 -DAPP_TYPE=port_selftest -DAPP_SOURCE_FILE=port_selftest.cpp"}]
+          "cmake_args": "-DIDF_TARGET=esp32p4 -DAPP_TYPE=port_selftest -DAPP_SOURCE_FILE=port_selftest.cpp"},
+         {"name": "esp32c3-kb-utils-smoke", "toolchain": "esp-idf:esp32c3",
+          "cmake_args": "-DIDF_TARGET=esp32c3 -DAPP_TYPE=kb_utils_smoke -DAPP_SOURCE_FILE=kb_utils_smoke.cpp"},
+         {"name": "esp32c3-kb-rtos-smoke", "toolchain": "esp-idf:esp32c3",
+          "cmake_args": "-DIDF_TARGET=esp32c3 -DAPP_TYPE=kb_rtos_smoke -DAPP_SOURCE_FILE=kb_rtos_smoke.cpp"},
+         {"name": "esp32c6-kb-utils-smoke", "toolchain": "esp-idf:esp32c6",
+          "cmake_args": "-DIDF_TARGET=esp32c6 -DAPP_TYPE=kb_utils_smoke -DAPP_SOURCE_FILE=kb_utils_smoke.cpp"},
+         {"name": "esp32c6-kb-rtos-smoke", "toolchain": "esp-idf:esp32c6",
+          "cmake_args": "-DIDF_TARGET=esp32c6 -DAPP_TYPE=kb_rtos_smoke -DAPP_SOURCE_FILE=kb_rtos_smoke.cpp"}]
 
   bench:
     name: DMA bench apps per target
