@@ -1,6 +1,6 @@
 ---
 # The app matrix of the ESP32 examples, read by the ESP-IDF build scripts (idf.py builds of one app). CI builds
-# port_selftest for every ESP32 target (ci-cmake-matrix.yml).
+# port_selftest for every ESP32 target and the kb-core smoke apps for ESP32-C3 and ESP32-C6 (ci-cmake-matrix.yml).
 version: "1.0"
 
 metadata:
@@ -22,6 +22,30 @@ apps:
     hardware_required: false
     features:
       - "No external chip needed"
+
+  kb_utils_smoke:
+    description: "kb::utils on target: CRC check values, byte packing, checked arithmetic, wrap-safe time"
+    source_file: "kb_utils_smoke.cpp"
+    category: "smoke"
+    idf_versions: ["release/v5.5"]
+    build_types: ["Release"]
+    ci_enabled: true
+    featured: false
+    hardware_required: false
+    features:
+      - "No heap, no exceptions, no RTTI"
+
+  kb_rtos_smoke:
+    description: "kb::rtos over FreeRTOS: CRTP thread on a 10 ms grid, queue, mutex, event flags, timer, sleeps"
+    source_file: "kb_rtos_smoke.cpp"
+    category: "smoke"
+    idf_versions: ["release/v5.5"]
+    build_types: ["Release"]
+    ci_enabled: true
+    featured: false
+    hardware_required: false
+    features:
+      - "Static allocation only; the FreeRTOS backend of kb-core on target"
 
 build_config:
   build_types:

@@ -7,6 +7,14 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Added
 
+- `kb_port_irq_save()` and `kb_port_irq_restore()` (`src/boundary/irq.cpp`): the interrupt-mask pair that kb-core's
+  read-modify-write helpers need on a core without atomic instructions (kb-core ADR-0039; ESP32-C3), over
+  `portSET_INTERRUPT_MASK_FROM_ISR` and `portCLEAR_INTERRUPT_MASK_FROM_ISR`, in IRAM, defined on every target. Host
+  tests over the fake port layer (`tests/test_irq.cpp`); the ESP-IDF build of it waits for CI. The pinned kb-core
+  copy gets `atomic_rmw.hpp` with kb-core's release of ADR-0039; until then the pair is declared in the file itself.
+- The kb-core smoke apps `kb_utils_smoke` and `kb_rtos_smoke` (`kb::utils` and `kb::rtos` over FreeRTOS on a target,
+  logged once), moved here from kb-core's in-tree ESP32 port, which kb-core drops. CI builds them for ESP32-C3 and
+  ESP32-C6.
 - Figures: a matrix of the bus contracts the port implements (native, adapted, planned, not available) on the home
   page, and a sequence of one transaction through the port on the I2C, SPI, UART and CAN pages, drawn by figkit from
   models in `docs/model/` (light and dark SVG, readable on a phone).
@@ -31,6 +39,7 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Changed
 
+- The pinned kb-core copy is at kb-core's main at d4d8596 (was 3c42e5f, 31 commits earlier).
 - SPI with DMA: every DMA transaction carries `SPI_TRANS_DMA_BUFFER_ALIGN_MANUAL`, so ESP-IDF refuses instead of
   allocating a bounce buffer; nothing is allocated per transfer on any target. Breaking on the ESP32-P4: a DMA
   receive whose length is not a whole number of 64-byte cache lines is refused with `InvalidArgument` (before, ESP-IDF

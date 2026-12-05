@@ -73,6 +73,8 @@ struct State {
   std::vector<PendingHook> hooks;
   std::map<std::string, uint32_t> calls;
   uint64_t now{0U};
+  UBaseType_t irq_level{0U}; // the interrupt mask: 0 = open
+  UBaseType_t irq_peak{0U};  // the highest level since Reset()
   uint64_t step{1U};
   std::array<Pin, kPins> pins{};
   bool isr_service{false};
@@ -236,6 +238,12 @@ void Hook(const char* function, void (*fn)(void*), void* context) {
 uint32_t Calls(const char* function) {
   const auto it = S().calls.find(function);
   return (it == S().calls.end()) ? 0U : it->second;
+}
+uint32_t IrqLevel() {
+  return static_cast<uint32_t>(S().irq_level);
+}
+void SetIrqLevel(uint32_t level) {
+  S().irq_level = static_cast<UBaseType_t>(level);
 }
 void SetTimeStepUs(uint64_t step) {
   S().step = step;
@@ -535,6 +543,18 @@ BaseType_t xQueueReceive(QueueHandle_t, void* item, TickType_t) {
 }
 UBaseType_t uxQueueMessagesWaiting(QueueHandle_t) {
   return static_cast<UBaseType_t>(S().uart_events.size());
+}
+UBaseType_t xPortSetInterruptMaskFromISR(void) {
+  fake::State& s = S();
+  ++s.calls["xPortSetInterruptMaskFromISR"];
+  const UBaseType_t previous = s.irq_level;
+  s.irq_level = 3U; // FreeRTOS's maximum level
+  s.irq_peak = 3U;
+  return previous;
+}
+void vPortClearInterruptMaskFromISR(UBaseType_t prev_level) {
+  ++S().calls["vPortClearInterruptMaskFromISR"];
+  S().irq_level = prev_level;
 }
 void vTaskDelay(TickType_t ticks) {
   esp_err_t err = ESP_OK;

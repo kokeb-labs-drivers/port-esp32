@@ -1,4 +1,4 @@
-# kb::interfaces: the contracts (C++20 concepts and *Ref values, ADR-0006) over kb::rtos and kb::utils, and the
+# kb::interfaces: the contracts (C++20 concepts and *Ref values, ADR-0006) over kb::utils (no kb::rtos header), and the
 # platform-free host test port in host/ (components/lib/interfaces/README.md). MCU ports are separate CMake projects in
 # components/ports/<mcu>/ (ADR-0007) and are never added from here. Only the HAL, kb::handlers and the MCU ports use this target.
 # SPDX-License-Identifier: MIT
@@ -8,7 +8,7 @@ kb_add_part(interfaces DEPENDS rtos utils)
 kb_header_checks(interfaces _kb_interfaces_checks HEADERS
   kb/interfaces/adc.hpp kb/interfaces/async.hpp kb/interfaces/can.hpp kb/interfaces/gpio.hpp kb/interfaces/i2c.hpp
   kb/interfaces/interfaces.hpp kb/interfaces/log.hpp kb/interfaces/pwm.hpp kb/interfaces/refs.hpp kb/interfaces/spi.hpp
-  kb/interfaces/time.hpp kb/interfaces/types.hpp kb/interfaces/uart.hpp)
+  kb/interfaces/time.hpp kb/interfaces/types.hpp kb/interfaces/uart.hpp kb/interfaces/watchdog.hpp)
 set_property(GLOBAL APPEND PROPERTY KB_CROSS_SOURCES ${_kb_interfaces_checks})
 set_property(GLOBAL APPEND PROPERTY KB_CROSS_LIBS kb_interfaces_contracts)
 

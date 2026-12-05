@@ -1,4 +1,4 @@
-# kb-core: utils, rtos, dma, interfaces and handlers, one version (cmake/kb_version.cmake). Host build:
+# kb-core: utils, rtos, dma, interfaces, handlers and runtime, one version (cmake/kb_version.cmake). Host build:
 #   cmake -S . -B build                       KB_MCU=HOST, KB_RTOS=NONE, every part, no driver
 #   cmake -S . -B build -DKB_PARTS=rtos       one part and its dependencies (utils)
 #   cmake -S . -B build -DKB_ENABLE_PF1550=ON a driver binding (needs the pf1550 driver checkout, see
@@ -39,7 +39,7 @@ if(ESP_PLATFORM)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/kb_version.cmake")
-project(kb_core VERSION ${KB_VERSION} DESCRIPTION "kb-core: utils, RTOS, DMA, interfaces and handlers" LANGUAGES CXX)
+project(kb_core VERSION ${KB_VERSION} DESCRIPTION "kb-core: utils, RTOS, DMA, interfaces, handlers and runtime" LANGUAGES CXX)
 
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/kb_language.cmake")
 set(CMAKE_CXX_STANDARD ${KB_CPP_STANDARD})
@@ -67,16 +67,25 @@ endforeach()
 
 # kb_parts_cross: every public header of the selected parts on its own, plus the platform-free boundary sources the
 # parts register (KB_CROSS_SOURCES), with the strict flags. The Cortex-M cross build and the MISRA Cortex-M scan
-# build only this target; it needs no test framework and no host library.
+# build only this target; it needs no test framework and no host library. Building it also runs the atomics gate
+# (ADR-0039 point 4): nm on every object, failing on a call to an __atomic_* or __sync_* library function.
 get_property(_kb_cross_sources GLOBAL PROPERTY KB_CROSS_SOURCES)
 get_property(_kb_cross_libs GLOBAL PROPERTY KB_CROSS_LIBS)
 get_property(_kb_cross_includes GLOBAL PROPERTY KB_CROSS_INCLUDES)
 get_property(_kb_cross_system_includes GLOBAL PROPERTY KB_CROSS_SYSTEM_INCLUDES)
-add_library(kb_parts_cross OBJECT EXCLUDE_FROM_ALL ${_kb_cross_sources})
-kb_strict_target(kb_parts_cross)
-target_link_libraries(kb_parts_cross PRIVATE ${_kb_cross_libs})
-target_include_directories(kb_parts_cross PRIVATE ${_kb_cross_includes})
-target_include_directories(kb_parts_cross SYSTEM PRIVATE ${_kb_cross_system_includes})
+add_library(kb_parts_cross_objects OBJECT EXCLUDE_FROM_ALL ${_kb_cross_sources})
+kb_strict_target(kb_parts_cross_objects)
+target_link_libraries(kb_parts_cross_objects PRIVATE ${_kb_cross_libs})
+target_include_directories(kb_parts_cross_objects PRIVATE ${_kb_cross_includes})
+target_include_directories(kb_parts_cross_objects SYSTEM PRIVATE ${_kb_cross_system_includes})
+file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/kb_atomic_gate/objects.txt"
+  CONTENT "$<JOIN:$<TARGET_OBJECTS:kb_parts_cross_objects>,\n>\n")
+add_custom_target(kb_parts_cross
+  COMMAND "${CMAKE_COMMAND}" -DNM=${CMAKE_NM} -DLIST=${CMAKE_BINARY_DIR}/kb_atomic_gate/objects.txt
+          -P "${CMAKE_CURRENT_LIST_DIR}/cmake/kb_atomic_gate.cmake"
+  DEPENDS kb_parts_cross_objects
+  COMMENT "Atomics gate: no __atomic_* or __sync_* call in the cross objects"
+  VERBATIM)
 
 # Test folders get their CMakeLists.txt with the first source; until then they are only described.
 foreach(_dir IN ITEMS integration standalone install_consumer docs)

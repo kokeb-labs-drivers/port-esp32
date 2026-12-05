@@ -35,19 +35,20 @@ enum class Status : uint8_t {
   Unsupported = 12, ///< The port or backend does not provide this operation.
   AlreadyStarted = 13, ///< A start was asked of an object that is already started.
   CrcMismatch = 14,    ///< A received checksum does not match the data.
-  Fault = 15, ///< A failure that no other value describes; `Detail()` holds the vendor code.
+  Fault = 15,        ///< A failure that no other value describes; `Detail()` holds the vendor code.
+  NotPermitted = 16, ///< The caller holds no valid permission for this effect (an Authority epoch).
 };
 
 /** @brief The number of `Status` values (for tables indexed by status). */
-inline constexpr uint8_t kStatusCount = 16U;
+inline constexpr uint8_t kStatusCount = 17U;
 
 namespace detail {
 /// The names of the Status values, indexed by value.
 inline constexpr std::array<const char*, kStatusCount> kStatusNames{
-    "Ok",          "InvalidArgument", "OutOfRange",  "Timeout",
-    "Busy",        "NotReady",        "NoDevice",    "Nack",
-    "BusError",    "Overflow",        "Full",        "Empty",
-    "Unsupported", "AlreadyStarted",  "CrcMismatch", "Fault"};
+    "Ok",       "InvalidArgument", "OutOfRange",  "Timeout",        "Busy",
+    "NotReady", "NoDevice",        "Nack",        "BusError",       "Overflow",
+    "Full",     "Empty",           "Unsupported", "AlreadyStarted", "CrcMismatch",
+    "Fault",    "NotPermitted"};
 } // namespace detail
 
 /**

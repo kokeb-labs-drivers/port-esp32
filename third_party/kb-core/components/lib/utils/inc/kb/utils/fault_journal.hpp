@@ -49,6 +49,7 @@
 
 #include "kb/utils/crc.hpp"
 #include "kb/utils/endian.hpp"
+#include "kb/utils/reset_reason.hpp"
 #include "kb/utils/result.hpp"
 #include "kb/utils/status.hpp"
 #include "kb/utils/time.hpp"
@@ -62,19 +63,6 @@ enum class RecordKind : uint8_t {
   Health = 3, ///< A component recovered or changed health (value: the new state).
   Stall = 4,  ///< A liveness watch went stale (value: the stale mask).
   Note = 5,   ///< Anything else the HAL records.
-};
-
-/** @brief Why the MCU last reset, as the port maps its own reset cause. */
-enum class ResetReason : uint8_t {
-  Unknown = 0,  ///< The port cannot tell.
-  PowerOn = 1,  ///< Power-on or brown-out-free cold start.
-  External = 2, ///< The reset pin.
-  Software = 3, ///< A requested restart.
-  Watchdog = 4, ///< A watchdog (task, interrupt or hardware) fired.
-  Brownout = 5, ///< Supply below threshold.
-  Panic = 6,    ///< A fault handler or panic restarted the MCU.
-  Wakeup = 7,   ///< Wake from a deep low-power state.
-  Other = 8,    ///< A cause the port knows but kb has no name for (see detail).
 };
 
 /** @brief One journal record. The journal assigns `sequence`. */

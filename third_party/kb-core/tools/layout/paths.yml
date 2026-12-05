@@ -24,6 +24,7 @@ layout:
   cmake: cmake
   catalog: catalog
   docs: docs
+  bindings: dts/bindings
 
 # old path: the layout name it became (older layouts keep their line here so stale references stay detectable).
 retired:
@@ -50,18 +51,31 @@ vendor:
   - tools/layout/paths.yml
   - "{lib}/utils/CMakeLists.txt"
   - "{lib}/utils/inc"
+  - "{lib}/utils/checks"
   - "{lib}/rtos/CMakeLists.txt"
   - "{lib}/rtos/inc"
   - "{lib}/rtos/backends/none"
   - "{lib}/rtos/backends/freertos"
   - "{lib}/dma/CMakeLists.txt"
   - "{lib}/dma/inc"
+  - "{lib}/dma/checks"
   - "{lib}/dma/host"
   - "{lib}/interfaces/CMakeLists.txt"
   - "{lib}/interfaces/inc"
   - "{lib}/interfaces/host"
   - "{host_port}"
   - "{tests}/harness"
+
+# The parts of kb-core under {lib}, named once; prose points here. The dependency chain is
+# utils <- rtos <- interfaces <- handlers <- runtime (ADR-0001, amended by ADR-0037), and dma depends on utils only
+# (the DMA assignment model; ADR-0030 to ADR-0033). The order below is the build order.
+parts:
+  - utils
+  - rtos
+  - dma
+  - interfaces
+  - handlers
+  - runtime
 
 # Every entry that may sit at the repository root; `layout.py root` (preflight, CI) fails on anything else.
 root_dirs:
@@ -74,6 +88,7 @@ root_dirs:
   - configurator
   - deviations
   - docs
+  - dts
   - examples
   - tests
   - third_party
@@ -85,5 +100,6 @@ root_files:
   - CHANGELOG.md
   - CMakeLists.txt
   - LICENSE
+  - NOTICE
   - README.md
   - kb.yml

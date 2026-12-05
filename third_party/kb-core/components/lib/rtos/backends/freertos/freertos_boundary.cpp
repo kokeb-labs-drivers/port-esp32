@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <new>
 
 #include "kb/rtos/backend.hpp"
 #include "kb/rtos/backend_rules.hpp"
@@ -32,6 +33,12 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "freertos/timers.h"
+
+// ESP-IDF's SMP FreeRTOS (portMUX spinlocks, pinned tasks); the test fake defines
+// KB_FREERTOS_FAKE_PINNED to run the same paths.
+#if defined(ESP_PLATFORM) || defined(KB_FREERTOS_FAKE_PINNED)
+#define KB_FREERTOS_PINNED 1
+#endif
 
 static_assert(sizeof(TickType_t) == sizeof(uint32_t), "kb::rtos needs a 32-bit FreeRTOS tick");
 static_assert(configSUPPORT_STATIC_ALLOCATION == 1, "kb::rtos uses the static allocation API only");
@@ -106,7 +113,7 @@ void TimerTrampoline(TimerHandle_t timer) {
   block->params.callback(block->params.context);
 }
 
-#if defined(ESP_PLATFORM)
+#if defined(KB_FREERTOS_PINNED)
 portMUX_TYPE g_critical = portMUX_INITIALIZER_UNLOCKED;
 #endif
 
@@ -157,7 +164,7 @@ void Yield() noexcept {
 }
 
 void EnterCritical() noexcept {
-#if defined(ESP_PLATFORM)
+#if defined(KB_FREERTOS_PINNED)
   taskENTER_CRITICAL(&g_critical);
 #else
   taskENTER_CRITICAL();
@@ -165,10 +172,55 @@ void EnterCritical() noexcept {
 }
 
 void ExitCritical() noexcept {
-#if defined(ESP_PLATFORM)
+#if defined(KB_FREERTOS_PINNED)
   taskEXIT_CRITICAL(&g_critical);
 #else
   taskEXIT_CRITICAL();
+#endif
+}
+
+// The per-object lock. With portMUX spinlocks (ESP-IDF) each lock is a portMUX_TYPE in the
+// object's storage: it masks interrupts on this core and excludes the other core, for this lock
+// only. Elsewhere the kernel is single-core: the lock is the global mask plus its own count of open
+// sections (detail::SpinDepthRead).
+void SpinInit(detail::SpinStorage& storage) noexcept {
+#if defined(KB_FREERTOS_PINNED)
+  static_assert(sizeof(portMUX_TYPE) <= detail::kSpinBytes, "a portMUX must fit kSpinBytes");
+  // codeql::misra_deviation_next_line(DEV-KBC-003)
+  static_cast<void>(new (static_cast<void*>(storage.bytes.data()))
+                        portMUX_TYPE(portMUX_INITIALIZER_UNLOCKED));
+#else
+  detail::SpinDepthInit(storage);
+#endif
+}
+
+void SpinEnter(detail::SpinStorage& storage) noexcept {
+#if defined(KB_FREERTOS_PINNED)
+  // codeql::misra_deviation_next_line(DEV-KBC-001)
+  taskENTER_CRITICAL(static_cast<portMUX_TYPE*>(static_cast<void*>(storage.bytes.data())));
+#else
+  taskENTER_CRITICAL();
+  detail::SpinDepthEnter(storage);
+#endif
+}
+
+void SpinExit(detail::SpinStorage& storage) noexcept {
+#if defined(KB_FREERTOS_PINNED)
+  // codeql::misra_deviation_next_line(DEV-KBC-001)
+  taskEXIT_CRITICAL(static_cast<portMUX_TYPE*>(static_cast<void*>(storage.bytes.data())));
+#else
+  if (detail::SpinDepthExit(storage)) {
+    taskEXIT_CRITICAL();
+  }
+#endif
+}
+
+void SpinDestroy(detail::SpinStorage& storage) noexcept {
+#if defined(KB_FREERTOS_PINNED)
+  // a portMUX_TYPE is plain data: nothing to release; the lock goes back to unlocked
+  SpinInit(storage);
+#else
+  detail::SpinDepthClear(storage);
 #endif
 }
 
@@ -194,6 +246,11 @@ void RecursiveMutexUnlock(const detail::MutexStorage& storage) noexcept {
   static_cast<void>(xSemaphoreGiveRecursive(Semaphore(storage.handle)));
 }
 
+void RecursiveMutexDelete(detail::MutexStorage& storage) noexcept {
+  vQueueDelete(Semaphore(storage.handle));
+  storage.handle = nullptr;
+}
+
 bool MutexLock(const detail::MutexStorage& storage, uint32_t timeout_ticks) noexcept {
   return xSemaphoreTake(Semaphore(storage.handle), static_cast<TickType_t>(timeout_ticks)) ==
          pdTRUE;
@@ -201,6 +258,11 @@ bool MutexLock(const detail::MutexStorage& storage, uint32_t timeout_ticks) noex
 
 void MutexUnlock(const detail::MutexStorage& storage) noexcept {
   static_cast<void>(xSemaphoreGive(Semaphore(storage.handle)));
+}
+
+void MutexDelete(detail::MutexStorage& storage) noexcept {
+  vQueueDelete(Semaphore(storage.handle)); // vSemaphoreDelete: a semaphore is a queue
+  storage.handle = nullptr;
 }
 
 kb::Status SemaphoreCreate(detail::SemaphoreStorage& storage, uint32_t max_count,
@@ -223,6 +285,11 @@ bool SemaphoreGive(const detail::SemaphoreStorage& storage) noexcept {
 
 uint32_t SemaphoreCount(const detail::SemaphoreStorage& storage) noexcept {
   return static_cast<uint32_t>(uxSemaphoreGetCount(Semaphore(storage.handle)));
+}
+
+void SemaphoreDelete(detail::SemaphoreStorage& storage) noexcept {
+  vQueueDelete(Semaphore(storage.handle));
+  storage.handle = nullptr;
 }
 
 kb::Status QueueCreate(detail::QueueStorage& storage, std::byte* buffer, std::size_t item_bytes,
@@ -253,6 +320,11 @@ std::size_t QueueSize(const detail::QueueStorage& storage) noexcept {
   return static_cast<std::size_t>(uxQueueMessagesWaiting(Queue(storage.handle)));
 }
 
+void QueueDelete(detail::QueueStorage& storage) noexcept {
+  vQueueDelete(Queue(storage.handle));
+  storage.handle = nullptr;
+}
+
 kb::Status EventFlagsCreate(detail::EventFlagsStorage& storage) noexcept {
   EventGroupHandle_t handle = xEventGroupCreateStatic(Buffer<StaticEventGroup_t>(storage));
   storage.handle = handle;
@@ -279,6 +351,11 @@ uint32_t EventFlagsWait(const detail::EventFlagsStorage& storage, uint32_t bits,
   return static_cast<uint32_t>(seen);
 }
 
+void EventFlagsDelete(detail::EventFlagsStorage& storage) noexcept {
+  vEventGroupDelete(Group(storage.handle));
+  storage.handle = nullptr;
+}
+
 kb::Status TimerCreate(detail::TimerStorage& storage, const detail::TimerParams& params) noexcept {
   auto* block = Buffer<TimerBlock>(storage);
   block->params = params;
@@ -301,17 +378,55 @@ bool TimerStop(const detail::TimerStorage& storage) noexcept {
   return xTimerStop(TimerOf(storage.handle), 0U) == pdPASS;
 }
 
+void TimerDelete(detail::TimerStorage& storage) noexcept {
+  // A documented no-op (ADR-0017): xTimerDelete only queues the delete for the timer task, which
+  // may still use the control block after the kb object's storage has ended.
+  storage.handle = nullptr;
+}
+
+// Thread affinity exists under ESP-IDF's SMP FreeRTOS (xTaskCreateStaticPinnedToCore); a vanilla
+// SMP kernel (configNUMBER_OF_CORES > 1) refuses a pinned request instead of ignoring it: this
+// backend does not map affinity for it. KB_FREERTOS_PINNED is defined at the top of the file.
+#if defined(KB_FREERTOS_PINNED)
+constexpr int kCores = static_cast<int>(portNUM_PROCESSORS);
+#elif defined(configNUMBER_OF_CORES) && (configNUMBER_OF_CORES > 1)
+#define KB_FREERTOS_VANILLA_SMP 1
+#endif
+
+int CoreCount() noexcept {
+#if defined(KB_FREERTOS_PINNED)
+  return kCores;
+#else
+  return 0;
+#endif
+}
+
 kb::Status ThreadCreate(detail::ThreadStorage& storage,
                         const detail::ThreadParams& params) noexcept {
   kb::Status status = kb::Status::InvalidArgument;
-  if ((params.core != nullptr) && (params.core->run != nullptr) && (params.stack != nullptr) &&
-      (params.stack_bytes >= sizeof(StackType_t))) {
+#if defined(KB_FREERTOS_PINNED)
+  const bool core_ok = (params.pin_core >= -1) && (static_cast<int>(params.pin_core) < kCores);
+#elif defined(KB_FREERTOS_VANILLA_SMP)
+  const bool core_ok = (params.pin_core == -1);
+#else
+  const bool core_ok = true; // a single-core kernel: the request is ignored
+#endif
+  if (core_ok && (params.core != nullptr) && (params.core->run != nullptr) &&
+      (params.stack != nullptr) && (params.stack_bytes >= sizeof(StackType_t))) {
     constexpr uint32_t kTopPriority = static_cast<uint32_t>(configMAX_PRIORITIES) - 1U;
     const uint32_t priority = (params.priority > kTopPriority) ? kTopPriority : params.priority;
     const auto depth = static_cast<uint32_t>(params.stack_bytes / sizeof(StackType_t));
+#if defined(KB_FREERTOS_PINNED)
+    const BaseType_t affinity =
+        (params.pin_core < 0) ? tskNO_AFFINITY : static_cast<BaseType_t>(params.pin_core);
+    TaskHandle_t handle = xTaskCreateStaticPinnedToCore(
+        &TaskEntry, params.name, depth, params.core, static_cast<UBaseType_t>(priority),
+        AsBuffer<StackType_t>(params.stack), Buffer<StaticTask_t>(storage), affinity);
+#else
     TaskHandle_t handle = xTaskCreateStatic(
         &TaskEntry, params.name, depth, params.core, static_cast<UBaseType_t>(priority),
         AsBuffer<StackType_t>(params.stack), Buffer<StaticTask_t>(storage));
+#endif
     storage.handle = handle;
     status = (handle != nullptr) ? kb::Status::Ok : kb::Status::Fault;
   }

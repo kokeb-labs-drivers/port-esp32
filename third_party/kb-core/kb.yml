@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The kb-core authors
 
-# The language floor of every library (utils, rtos, dma, interfaces, handlers) and every in-tree port (host, esp32):
+# The language floor of every library (the parts named in `tools/layout/paths.yml`) and every in-tree port (host, esp32):
 # a project needs at least this C++ standard and these compilers to build kb-core (docs/language-floor.md). Raising it
 # is a breaking change. The same block as a driver's driver.yml `language:` (the organisation's standards registry).
 language:
@@ -14,9 +14,9 @@ language:
   profile_version: "1.0"    # the handbook release that defines it
   misra: "MISRA C++:2023"   # the MISRA edition kb-core is analysed against
   compilers:                # the oldest compiler versions kb-core promises to build with
-    gcc: "10"
+    gcc: "11"                 # std::bit_cast (kb::dma, kb::runtime, words.hpp); GCC 10 lacks it (LL-13)
     clang: "13"
-    arm_gcc: "10"
+    arm_gcc: "11"
     esp_idf: "5.0"
   tested: [20]              # every standard CI compiles kb-core under
-  applies_to: [utils, rtos, dma, interfaces, handlers, port-host, port-esp32]
+  applies_to: [utils, rtos, dma, interfaces, handlers, runtime, port-host, port-esp32]

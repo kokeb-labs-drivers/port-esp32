@@ -25,6 +25,8 @@
 #include <atomic>
 #include <cstdint>
 
+#include "kb/utils/atomic_rmw.hpp"
+
 namespace kb::dma {
 
 /** @brief How the hardware finished a transfer. */
@@ -54,28 +56,28 @@ public:
   /** @brief Idle to Pending at the start of a transfer; false (unchanged) when not Idle. */
   [[nodiscard]] bool Arm() noexcept {
     uint8_t expected = kIdle;
-    return state_.compare_exchange_strong(expected, kPending, std::memory_order_acq_rel,
-                                          std::memory_order_acquire);
+    return kb::utils::CompareExchange(state_, expected, kPending, std::memory_order_acq_rel,
+                                      std::memory_order_acquire);
   }
 
   /** @brief The completion interrupt: Pending to Completed; false when a cancel got there first. */
   [[nodiscard]] bool TryComplete() noexcept {
     uint8_t expected = kPending;
-    return state_.compare_exchange_strong(expected, kCompleted, std::memory_order_acq_rel,
-                                          std::memory_order_acquire);
+    return kb::utils::CompareExchange(state_, expected, kCompleted, std::memory_order_acq_rel,
+                                      std::memory_order_acquire);
   }
 
   /** @brief The task's cancel: claims a Pending or an unreported Completed transfer. */
   [[nodiscard]] CancelClaim TryCancel() noexcept {
     CancelClaim claim = CancelClaim::Nothing;
     uint8_t expected = kPending;
-    if (state_.compare_exchange_strong(expected, kCancelling, std::memory_order_acq_rel,
-                                       std::memory_order_acquire)) {
+    if (kb::utils::CompareExchange(state_, expected, kCancelling, std::memory_order_acq_rel,
+                                   std::memory_order_acquire)) {
       claim = CancelClaim::CancelledPending;
     } else {
       expected = kCompleted;
-      if (state_.compare_exchange_strong(expected, kCancelling, std::memory_order_acq_rel,
-                                         std::memory_order_acquire)) {
+      if (kb::utils::CompareExchange(state_, expected, kCancelling, std::memory_order_acq_rel,
+                                     std::memory_order_acquire)) {
         claim = CancelClaim::DroppedCompletion;
       }
     }
@@ -85,15 +87,15 @@ public:
   /** @brief Cancelling to Idle once the stop is settled (confirmed or quarantined). */
   void FinishCancel() noexcept {
     uint8_t expected = kCancelling;
-    static_cast<void>(state_.compare_exchange_strong(expected, kIdle, std::memory_order_acq_rel,
-                                                     std::memory_order_acquire));
+    static_cast<void>(kb::utils::CompareExchange(state_, expected, kIdle, std::memory_order_acq_rel,
+                                                 std::memory_order_acquire));
   }
 
   /** @brief The poll: Completed to Idle, true exactly once per completed transfer. */
   [[nodiscard]] bool TakeReport() noexcept {
     uint8_t expected = kCompleted;
-    return state_.compare_exchange_strong(expected, kIdle, std::memory_order_acq_rel,
-                                          std::memory_order_acquire);
+    return kb::utils::CompareExchange(state_, expected, kIdle, std::memory_order_acq_rel,
+                                      std::memory_order_acquire);
   }
 
   /** @brief True while a transfer is Pending (in flight and not yet completed or cancelled). */

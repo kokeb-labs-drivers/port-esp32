@@ -25,6 +25,13 @@ void Hook(const char* function, void (*fn)(void*), void* context);
 /** @brief Calls of `function` since Reset(). */
 [[nodiscard]] uint32_t Calls(const char* function);
 
+// --- interrupt mask (xPortSetInterruptMaskFromISR and its pair)
+// ------------------------------------------
+/** @brief The level the fake interrupt mask is at: 0 when nothing is masked. */
+[[nodiscard]] uint32_t IrqLevel();
+/** @brief Forces the level (a test of a state restored from elsewhere). */
+void SetIrqLevel(uint32_t level);
+
 // --- time: each esp_timer_get_time() advances the clock by the step
 // ---------------------------------
 void SetTimeStepUs(uint64_t step);

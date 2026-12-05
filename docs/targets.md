@@ -28,6 +28,26 @@ The values are those of ESP-IDF v5.5's `soc_caps.h` (`SOC_HP_I2C_NUM`, `SOC_SPI_
 | No ADC calibration scheme, or eFuse without calibration data | `ReadMillivolts()` returns `Unsupported`; `ReadRaw()` works |
 | ESP32-C5, ESP32-C61, ESP32-H21 and other targets of ESP-IDF v5.5 | Not built in CI; expected to work where the drivers exist, not verified |
 
+## Atomics and the interrupt-mask pair
+
+kb-core's read-modify-write helpers (`kb/utils/atomic_rmw.hpp`, kb-core ADR-0039) use the core's atomic instructions
+where it has them and otherwise call `kb_port_irq_save()` and `kb_port_irq_restore()`, which a port defines. This
+port defines them in `src/boundary/irq.cpp` for every target, over FreeRTOS's `portSET_INTERRUPT_MASK_FROM_ISR` and
+`portCLEAR_INTERRUPT_MASK_FROM_ISR`: usable from a task and from an interrupt handler, nesting (the state is the
+level it replaced), no lock. They are called only on a core without atomic instructions:
+
+| Target | Core | Atomic instructions | Uses the pair |
+| --- | --- | --- | --- |
+| `esp32`, `esp32s3` | Xtensa LX6, LX7 (dual core) | yes (S32C1I) | no |
+| `esp32s2` | Xtensa LX7 | yes (S32C1I) | no (see the note) |
+| `esp32c3` | RV32IMC | no | yes |
+| `esp32c6`, `esp32h2`, `esp32p4` | RV32IMAC and later | yes (A extension) | no |
+
+The pair masks the interrupts of one core, which is right on every target that uses it (ESP32-C3 and ESP32-C2 have
+one core). Interrupts above FreeRTOS's maximum level are not masked and must not use kb code. The ESP32-S2 row has not
+been checked against the toolchain's `XCHAL_HAVE_S32C1I`; if the core lacks it, kb-core's helper would call a
+libatomic function (ESP-IDF supplies one), not this pair.
+
 ## Tick rate and SDK options
 
 The port works at any FreeRTOS tick rate from 1 Hz to 1000 Hz: every millisecond value is converted to ticks

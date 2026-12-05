@@ -7,8 +7,13 @@
 | App | What it shows | Hardware |
 | --- | --- | --- |
 | `port_selftest` | Every contract once: clock, busy wait, log, GPIO toggle, PWM, ADC, I2C and SPI bus bring-up, CAN in no-ack mode, UART | None (a wire TX to RX makes the UART a loopback) |
+| `kb_utils_smoke` | kb-core's `kb::utils` on a target: CRC check values, byte packing, checked arithmetic, wrap-safe time, logged once | None |
+| `kb_rtos_smoke` | kb-core's `kb::rtos` over FreeRTOS: a thread on a 10 ms grid, queue, mutex, event flags, timer, sleeps, logged once | None |
 
-The example is the port alone: no chip driver is pulled in. Chip drivers are bound to the port through the kb
+The smoke apps came from kb-core's in-tree ESP32 port and prove kb-core's own parts on a target; they do not use the
+port. They build the same way: `-DAPP_TYPE=kb_rtos_smoke -DAPP_SOURCE_FILE=kb_rtos_smoke.cpp`.
+
+The port example is the port alone: no chip driver is pulled in. Chip drivers are bound to the port through the kb
 contracts (see [Getting started](getting-started.md)); their own repositories carry the examples.
 
 ## Build

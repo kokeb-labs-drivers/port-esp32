@@ -20,5 +20,6 @@
 #include "kb/interfaces/time.hpp"
 #include "kb/interfaces/types.hpp"
 #include "kb/interfaces/uart.hpp"
+#include "kb/interfaces/watchdog.hpp"
 
 #endif // KB_INTERFACES_INTERFACES_HPP
