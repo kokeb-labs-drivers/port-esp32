@@ -1,6 +1,9 @@
 // kb::rtos on an ESP32 target over FreeRTOS: a CRTP thread on a 10 ms grid feeding a queue, a mutex
 // with a bounded try-lock, event flags, a software timer and the at-least sleep, checked and logged
-// once. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// once.
+//
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The port-esp32 authors
 #include <cstdint>
 
 #include "esp_log.h"

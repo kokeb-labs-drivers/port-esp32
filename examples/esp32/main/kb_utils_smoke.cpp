@@ -1,6 +1,9 @@
 // kb::utils on an ESP32 target: CRC check values, byte packing, checked arithmetic and wrap-safe
 // time, logged once at start-up. Proves the part builds with the ESP-IDF toolchain and runs without
-// heap or exceptions. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// heap or exceptions.
+//
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The port-esp32 authors
 #include <array>
 #include <cstdint>
 
