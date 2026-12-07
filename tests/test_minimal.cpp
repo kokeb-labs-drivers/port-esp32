@@ -4,6 +4,7 @@
 // Copyright (c) 2026 The port-esp32 authors
 #include "sdk.hpp"
 #include "support.hpp"
+#include "system_state.hpp"
 
 #ifdef SOC_TWAI_SUPPORTED
 #error "the minimal variant is built without TWAI"
@@ -136,4 +137,25 @@ KB_TEST("minimal: ADC continuous without the IRAM-safe option refuses iram_safe;
   KB_CHECK_EQ(sample.raw, 0x123U);
   KB_CHECK_EQ(sample.channel, 1U);
   KB_CHECK_EQ(sample.unit, 0U);
+}
+
+KB_TEST("minimal: without the sdkconfig idle checks the default watches no idle task") {
+  Fresh();
+  namespace detail = kb::port::esp32::detail;
+  detail::State().twdt_phase.store(detail::kPhaseIdle);
+  esp::Watchdog dog{esp::WatchdogConfig{}};
+  KB_CHECK_EQ(dog.Arm(kb::Milliseconds{100U}), Status::Ok);
+  KB_CHECK_EQ(fake::TwdtConfig().idle_core_mask, 0U);
+}
+
+#ifdef SOC_TEMPERATURE_SENSOR_SUPPORTED
+#error "the minimal variant is built without the die temperature sensor"
+#endif
+
+KB_TEST("minimal: a chip without the die temperature sensor reports Unsupported") {
+  Fresh();
+  esp::System sys{};
+  KB_CHECK(
+      FailedWith(sys.DieTemperatureMilliCelsius(), Status::Unsupported, ESP_ERR_NOT_SUPPORTED));
+  KB_CHECK_EQ(fake::Calls("temperature_sensor_install"), 0U);
 }

@@ -16,11 +16,14 @@ header_only:
 internal:
   sdk: the seam between the logic (src/*.cpp) and the boundary (src/boundary/*.cpp); one declaration per SDK operation
   claims: the pin, controller and slot claim tables shared by the sources of gpio, i2c, uart, spi, adc, pwm and can
+  system_state: the reset cause, task watchdog and temperature sensor phases kept once per chip, shared by the sources of system and watchdog
   caller_record: the per-task outcome records shared by the sources of gpio, i2c, uart, spi, adc, pwm and can
 
 # Files of src/boundary/ whose stem is not a public header.
 boundary_extra:
   no_can: the stand-in for can.cpp on chips without a TWAI controller (CMakeLists.txt picks one of the two)
+  no_tsens: the stand-in for tsens.cpp on a chip without the die temperature sensor (CMakeLists.txt picks one of the two)
+  tsens: the die temperature sensor (esp_driver_tsens) behind System::DieTemperatureMilliCelsius(); no public header of its own
   irq: >-
     the interrupt-mask pair kb_port_irq_save and kb_port_irq_restore that kb-core's read-modify-write helpers call on
     a core without atomic instructions (kb-core ADR-0039); two C functions, no public header

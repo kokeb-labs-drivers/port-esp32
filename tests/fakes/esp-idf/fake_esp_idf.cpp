@@ -180,6 +180,17 @@ struct State {
   std::deque<twai_message_t> twai_rx;
   std::vector<twai_message_t> twai_tx;
   uint32_t twai_quanta{0U};
+  // system
+  esp_reset_reason_t reset_reason{ESP_RST_POWERON};
+  bool twdt_init{true};
+  esp_task_wdt_config_t twdt_config{};
+  std::array<bool, 4> twdt_tasks{};
+  int current_task{1};
+  bool tsens_installed{false};
+  bool tsens_enabled{false};
+  int tsens_min{0};
+  int tsens_max{0};
+  float die_celsius{40.0F};
   // log
   std::string log;
   esp_log_level_t log_level{ESP_LOG_NONE};
@@ -244,6 +255,30 @@ uint32_t IrqLevel() {
 }
 void SetIrqLevel(uint32_t level) {
   S().irq_level = static_cast<UBaseType_t>(level);
+}
+void ResetReason(esp_reset_reason_t reason) {
+  S().reset_reason = reason;
+}
+void TwdtInitialised(bool on) {
+  S().twdt_init = on;
+}
+void CurrentTask(int task) {
+  S().current_task = task;
+}
+bool TwdtIsInitialised() {
+  return S().twdt_init;
+}
+const esp_task_wdt_config_t& TwdtConfig() {
+  return S().twdt_config;
+}
+bool TwdtSubscribed(int task) {
+  return S().twdt_tasks[static_cast<std::size_t>(task)];
+}
+void DieCelsius(float celsius) {
+  S().die_celsius = celsius;
+}
+bool TsensEnabled() {
+  return S().tsens_enabled;
 }
 void SetTimeStepUs(uint64_t step) {
   S().step = step;
@@ -1354,6 +1389,95 @@ esp_err_t adc_continuous_read(adc_continuous_handle_t handle, uint8_t* buf, uint
   std::fill(buf, buf + n, uint8_t{0U});
   *out_length = n;
   --S().adc_stream_pool;
+  return ESP_OK;
+}
+
+// --- system
+// ----------------------------------------------------------------------------------------
+esp_reset_reason_t esp_reset_reason(void) {
+  ++S().calls["esp_reset_reason"];
+  return S().reset_reason;
+}
+void esp_restart(void) {
+  ++S().calls["esp_restart"];
+}
+esp_err_t esp_task_wdt_init(const esp_task_wdt_config_t* config) {
+  FAKE_INJECT("esp_task_wdt_init");
+  if (S().twdt_init) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  S().twdt_init = true;
+  S().twdt_config = *config;
+  return ESP_OK;
+}
+esp_err_t esp_task_wdt_reconfigure(const esp_task_wdt_config_t* config) {
+  FAKE_INJECT("esp_task_wdt_reconfigure");
+  if (!S().twdt_init) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  if (config->timeout_ms == 0U) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  S().twdt_config = *config;
+  return ESP_OK;
+}
+esp_err_t esp_task_wdt_add(TaskHandle_t) {
+  FAKE_INJECT("esp_task_wdt_add");
+  if (!S().twdt_init) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  bool& subscribed = S().twdt_tasks[static_cast<std::size_t>(S().current_task)];
+  if (subscribed) {
+    return ESP_ERR_INVALID_ARG; // ESP-IDF: the task is subscribed already
+  }
+  subscribed = true;
+  return ESP_OK;
+}
+esp_err_t esp_task_wdt_status(TaskHandle_t) {
+  FAKE_INJECT("esp_task_wdt_status");
+  if (!S().twdt_init) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  return S().twdt_tasks[static_cast<std::size_t>(S().current_task)] ? ESP_OK : ESP_ERR_NOT_FOUND;
+}
+esp_err_t esp_task_wdt_reset(void) {
+  FAKE_INJECT("esp_task_wdt_reset");
+  if (!S().twdt_init) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  return S().twdt_tasks[static_cast<std::size_t>(S().current_task)] ? ESP_OK : ESP_ERR_NOT_FOUND;
+}
+esp_err_t temperature_sensor_install(const temperature_sensor_config_t* config,
+                                     temperature_sensor_handle_t* handle) {
+  FAKE_INJECT("temperature_sensor_install");
+  if ((config->range_min != 20) || (config->range_max != 100)) {
+    return ESP_ERR_INVALID_ARG; // only the ranges the chip offers (here: 20 to 100)
+  }
+  if (S().tsens_installed) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  S().tsens_installed = true;
+  S().tsens_min = config->range_min;
+  S().tsens_max = config->range_max;
+  *handle = reinterpret_cast<temperature_sensor_handle_t>(&S());
+  return ESP_OK;
+}
+esp_err_t temperature_sensor_uninstall(temperature_sensor_handle_t) {
+  FAKE_INJECT("temperature_sensor_uninstall");
+  S().tsens_installed = false;
+  return ESP_OK;
+}
+esp_err_t temperature_sensor_enable(temperature_sensor_handle_t) {
+  FAKE_INJECT("temperature_sensor_enable");
+  S().tsens_enabled = true;
+  return ESP_OK;
+}
+esp_err_t temperature_sensor_get_celsius(temperature_sensor_handle_t, float* out) {
+  FAKE_INJECT("temperature_sensor_get_celsius");
+  if (!S().tsens_enabled) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  *out = S().die_celsius;
   return ESP_OK;
 }
 

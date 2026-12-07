@@ -10,13 +10,14 @@ list(TRANSFORM KB_PORT_ESP32_BOUNDARY_SOURCES PREPEND "${PROJECT_SOURCE_DIR}/" O
 
 # The port as it builds on target, but over the fakes. DEFINES selects a variant of the fake SDK (esp_idf_fake.h),
 # which is built once per variant: test code, outside the strict flags (it implements C variadic logging).
-function(kb_port_esp32_under_test name can_source)
-  cmake_parse_arguments(PARSE_ARGV 2 ARG "" "" "DEFINES")
+function(kb_port_esp32_under_test name can_source tsens_source)
+  cmake_parse_arguments(PARSE_ARGV 3 ARG "" "" "DEFINES")
   add_library(${name}_fake_idf STATIC "${_fakes}/fake_esp_idf.cpp")
   target_include_directories(${name}_fake_idf PUBLIC "${_fakes}" "${_fakes}/include")
   target_compile_definitions(${name}_fake_idf PUBLIC ${ARG_DEFINES})
   target_compile_options(${name}_fake_idf PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wshadow -Wundef -Werror)
-  add_library(${name} STATIC ${_logic} ${_boundary} "${PROJECT_SOURCE_DIR}/${can_source}")
+  add_library(${name} STATIC ${_logic} ${_boundary} "${PROJECT_SOURCE_DIR}/${can_source}"
+    "${PROJECT_SOURCE_DIR}/${tsens_source}")
   target_compile_options(${name} PRIVATE ${KB_PORT_ESP32_STRICT_FLAGS})
   target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/src")
   # The fake SDK headers stand where ESP-IDF's would: -isystem, like the SDK on target (ADR-0011 of kb-core).
@@ -25,11 +26,11 @@ function(kb_port_esp32_under_test name can_source)
   target_link_libraries(${name} PUBLIC kb_port_esp32_api ${name}_fake_idf)
 endfunction()
 
-kb_port_esp32_under_test(kb_port_esp32_full ${KB_PORT_ESP32_CAN_SOURCE} DEFINES KB_FAKE_ADC_IRAM_SAFE)
+kb_port_esp32_under_test(kb_port_esp32_full ${KB_PORT_ESP32_CAN_SOURCE} ${KB_PORT_ESP32_TSENS_SOURCE} DEFINES KB_FAKE_ADC_IRAM_SAFE)
 # What the MISRA scans build (ci-misra.yml): the port in both chip variants.
 add_custom_target(kb_port_esp32_scan)
-kb_port_esp32_under_test(kb_port_esp32_minimal ${KB_PORT_ESP32_NO_CAN_SOURCE}
-  DEFINES KB_FAKE_NO_TWAI KB_FAKE_LINE_FITTING KB_FAKE_IDF_V6 KB_FAKE_TICK_100)
+kb_port_esp32_under_test(kb_port_esp32_minimal ${KB_PORT_ESP32_NO_CAN_SOURCE} ${KB_PORT_ESP32_NO_TSENS_SOURCE}
+  DEFINES KB_FAKE_NO_TWAI KB_FAKE_NO_TSENS KB_FAKE_NO_IDLE_CHECK KB_FAKE_LINE_FITTING KB_FAKE_IDF_V6 KB_FAKE_TICK_100)
 
 add_dependencies(kb_port_esp32_scan kb_port_esp32_full kb_port_esp32_minimal)
 
@@ -46,11 +47,12 @@ endfunction()
 kb_port_esp32_test(kb_port_esp32_tests
   SOURCES test_error.cpp test_i2c.cpp test_spi.cpp test_uart.cpp test_gpio.cpp test_adc.cpp test_pwm.cpp test_can.cpp
           test_time.cpp test_irq.cpp test_log.cpp test_contracts.cpp test_spi_dma.cpp test_adc_stream.cpp test_dma.cpp
-  LIBS kb_port_esp32_full)
+          test_watchdog.cpp test_system.cpp
+  LIBS kb_port_esp32_full kb::interfaces_host)
 kb_port_esp32_test(kb_port_esp32_minimal_tests SOURCES test_minimal.cpp LIBS kb_port_esp32_minimal)
 
 # Each public header compiles on its own as ISO C++20 with the strict flags.
-set(_headers adc adc_stream can dma error gpio i2c log port pwm spi spi_dma time uart version)
+set(_headers adc adc_stream can dma error gpio i2c log port pwm spi spi_dma system time uart version watchdog)
 set(_checks "")
 foreach(_h IN LISTS _headers)
   set(_check "${CMAKE_CURRENT_BINARY_DIR}/header_checks/${_h}.cpp")

@@ -4,12 +4,13 @@
  * tests/fakes/esp-idf/fake_esp_idf.cpp (a link seam per SDK call). Every public SDK header the
  * boundary files include is a one-line file in this folder that includes this one.
  *
- * Variants (compile definitions): KB_FAKE_NO_TWAI (a chip without TWAI), KB_FAKE_LINE_FITTING (the
- * ESP32 calibration scheme instead of curve fitting, with CONFIG_IDF_TARGET_ESP32), KB_FAKE_IDF_V6
- * (ESP-IDF 6.0: a failed I2C transfer returns ESP_ERR_INVALID_RESPONSE), KB_FAKE_TICK_100 (a
- * 100 Hz RTOS tick, ESP-IDF's default), KB_FAKE_ADC_IRAM_SAFE
- * (CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE). The line-fitting variant also has the ESP32's 2-byte
- * continuous-mode results (type 1).
+ * Variants (compile definitions): KB_FAKE_NO_TWAI (a chip without TWAI), KB_FAKE_NO_IDLE_CHECK (no
+ * idle task checks in sdkconfig), KB_FAKE_NO_TSENS (a chip without the die temperature sensor),
+ * KB_FAKE_LINE_FITTING (the ESP32 calibration scheme instead of curve fitting, with
+ * CONFIG_IDF_TARGET_ESP32), KB_FAKE_IDF_V6 (ESP-IDF 6.0: a failed I2C transfer returns
+ * ESP_ERR_INVALID_RESPONSE), KB_FAKE_TICK_100 (a 100 Hz RTOS tick, ESP-IDF's default),
+ * KB_FAKE_ADC_IRAM_SAFE (CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE). The line-fitting variant also has
+ * the ESP32's 2-byte continuous-mode results (type 1).
  *
  * Test code. SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The port-esp32 authors
@@ -35,6 +36,13 @@
 #ifndef KB_FAKE_NO_TWAI
 #define SOC_TWAI_SUPPORTED 1
 #define SOC_TWAI_CONTROLLER_NUM 2
+#endif
+#ifndef KB_FAKE_NO_IDLE_CHECK
+#define CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0 1
+#define CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1 1
+#endif
+#ifndef KB_FAKE_NO_TSENS
+#define SOC_TEMPERATURE_SENSOR_SUPPORTED 1
 #endif
 #ifdef KB_FAKE_LINE_FITTING
 #define ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED 1
@@ -613,6 +621,55 @@ typedef enum {
 } esp_log_level_t;
 uint32_t esp_log_timestamp(void);
 void esp_log_write(esp_log_level_t level, const char* tag, const char* format, ...);
+
+/* --- esp_system.h ----------------------------------------------------------------------------- */
+typedef enum {
+  ESP_RST_UNKNOWN = 0,
+  ESP_RST_POWERON = 1,
+  ESP_RST_EXT = 2,
+  ESP_RST_SW = 3,
+  ESP_RST_PANIC = 4,
+  ESP_RST_INT_WDT = 5,
+  ESP_RST_TASK_WDT = 6,
+  ESP_RST_WDT = 7,
+  ESP_RST_DEEPSLEEP = 8,
+  ESP_RST_BROWNOUT = 9,
+  ESP_RST_SDIO = 10,
+  ESP_RST_USB = 11,
+  ESP_RST_JTAG = 12,
+  ESP_RST_EFUSE = 13,
+  ESP_RST_PWR_GLITCH = 14,
+  ESP_RST_CPU_LOCKUP = 15
+} esp_reset_reason_t;
+esp_reset_reason_t esp_reset_reason(void);
+/* The real one never returns; the fake records the call and returns. */
+void esp_restart(void);
+
+/* --- esp_task_wdt.h --------------------------------------------------------------------------- */
+typedef struct fake_task* TaskHandle_t;
+typedef struct {
+  uint32_t timeout_ms;
+  uint32_t idle_core_mask;
+  bool trigger_panic;
+} esp_task_wdt_config_t;
+esp_err_t esp_task_wdt_init(const esp_task_wdt_config_t* config);
+esp_err_t esp_task_wdt_reconfigure(const esp_task_wdt_config_t* config);
+esp_err_t esp_task_wdt_add(TaskHandle_t task_handle);
+esp_err_t esp_task_wdt_reset(void);
+esp_err_t esp_task_wdt_status(TaskHandle_t task_handle);
+
+/* --- driver/temperature_sensor.h -------------------------------------------------------------- */
+typedef struct fake_tsens* temperature_sensor_handle_t;
+typedef struct {
+  int range_min;
+  int range_max;
+} temperature_sensor_config_t;
+#define TEMPERATURE_SENSOR_CONFIG_DEFAULT(rmin, rmax) {.range_min = (rmin), .range_max = (rmax)}
+esp_err_t temperature_sensor_install(const temperature_sensor_config_t* tsens_config,
+                                     temperature_sensor_handle_t* ret_tsens);
+esp_err_t temperature_sensor_uninstall(temperature_sensor_handle_t tsens);
+esp_err_t temperature_sensor_enable(temperature_sensor_handle_t tsens);
+esp_err_t temperature_sensor_get_celsius(temperature_sensor_handle_t tsens, float* out_celsius);
 
 #ifdef __cplusplus
 }
