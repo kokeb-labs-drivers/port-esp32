@@ -23,12 +23,20 @@ set(KB_PORT_ESP32_BOUNDARY_SOURCES
 # CAN: the TWAI boundary on chips that have the controller, else the stub that reports Unsupported.
 set(KB_PORT_ESP32_CAN_SOURCE src/boundary/can.cpp)
 set(KB_PORT_ESP32_NO_CAN_SOURCE src/boundary/no_can.cpp)
+# The die temperature sensor: the boundary on chips that have it, else the stub that reports Unsupported.
+set(KB_PORT_ESP32_TSENS_SOURCE src/boundary/tsens.cpp)
+set(KB_PORT_ESP32_NO_TSENS_SOURCE src/boundary/no_tsens.cpp)
 
 if(ESP_PLATFORM)
   if(CONFIG_SOC_TWAI_SUPPORTED)
     list(APPEND KB_PORT_ESP32_BOUNDARY_SOURCES ${KB_PORT_ESP32_CAN_SOURCE})
   else()
     list(APPEND KB_PORT_ESP32_BOUNDARY_SOURCES ${KB_PORT_ESP32_NO_CAN_SOURCE})
+  endif()
+  if(CONFIG_SOC_TEMPERATURE_SENSOR_SUPPORTED)
+    list(APPEND KB_PORT_ESP32_BOUNDARY_SOURCES ${KB_PORT_ESP32_TSENS_SOURCE})
+  else()
+    list(APPEND KB_PORT_ESP32_BOUNDARY_SOURCES ${KB_PORT_ESP32_NO_TSENS_SOURCE})
   endif()
   # Absolute paths: the component is registered through examples/components/kb_port_esp32, which includes this
   # file from another folder.

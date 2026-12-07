@@ -15,7 +15,7 @@ handbook at level `high` (`.kokeb/handbook.yml`).
   (per-task outcomes) and `system_state.hpp` (the reset cause and the watchdog and sensor phases, once per chip),
   used by several of these files.
 - `src/boundary/<component>.cpp`: the SDK boundary, one file per SDK component (`i2c`, `spi`, `uart`, `gpio`, `adc`,
-  `pwm`, `can` or its stand-in `no_can`, `time`, `log`, `error`, `system`, `watchdog`, and `irq`, the interrupt-mask pair of kb-core's
+  `pwm`, `can` or its stand-in `no_can`, `time`, `log`, `error`, `system`, `watchdog`, `tsens` or its stand-in `no_tsens`, and `irq`, the interrupt-mask pair of kb-core's
   atomics), the only files that include ESP-IDF headers
   (`deviations/boundary-files.yml`). `tools/check_layout.py` (preflight, ctest) keeps header, source and
   boundary file in step: a new peripheral adds `inc/.../<x>.hpp`, `src/<x>.cpp` and `src/boundary/<x>.cpp`.

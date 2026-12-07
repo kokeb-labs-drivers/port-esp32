@@ -32,6 +32,9 @@ boundary_files:
   - path: src/boundary/no_can.cpp
     sdk: esp-idf
     status: present
+  - path: src/boundary/no_tsens.cpp
+    sdk: esp-idf
+    status: present
   - path: src/boundary/pwm.cpp
     sdk: esp-idf
     status: present
@@ -42,6 +45,9 @@ boundary_files:
     sdk: esp-idf
     status: present
   - path: src/boundary/time.cpp
+    sdk: esp-idf
+    status: present
+  - path: src/boundary/tsens.cpp
     sdk: esp-idf
     status: present
   - path: src/boundary/uart.cpp
