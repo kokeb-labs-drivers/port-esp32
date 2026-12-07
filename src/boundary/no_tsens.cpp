@@ -8,11 +8,12 @@
 
 namespace kb::port::esp32::sdk {
 
-int32_t DieTemperatureStart(int32_t, int32_t) noexcept {
+int32_t DieTemperatureStart([[maybe_unused]] int32_t min_c,
+                            [[maybe_unused]] int32_t max_c) noexcept {
   return ESP_ERR_NOT_SUPPORTED;
 }
 
-int32_t DieTemperatureRead(int32_t&) noexcept {
+int32_t DieTemperatureRead([[maybe_unused]] int32_t& milli_c) noexcept {
   return ESP_ERR_NOT_SUPPORTED;
 }
 

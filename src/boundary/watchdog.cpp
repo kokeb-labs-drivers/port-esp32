@@ -26,7 +26,7 @@ int32_t TwdtConfigure(uint32_t timeout_ms, uint32_t idle_core_mask) noexcept {
       .idle_core_mask = mask,
       .trigger_panic = true,
   };
-  int32_t err = static_cast<int32_t>(esp_task_wdt_reconfigure(&config));
+  auto err = static_cast<int32_t>(esp_task_wdt_reconfigure(&config));
   if (err == ESP_ERR_INVALID_STATE) {
     // Not initialised (the application turned the automatic start off): initialise it.
     err = static_cast<int32_t>(esp_task_wdt_init(&config));
@@ -35,7 +35,7 @@ int32_t TwdtConfigure(uint32_t timeout_ms, uint32_t idle_core_mask) noexcept {
 }
 
 int32_t TwdtSubscribeSelf() noexcept {
-  int32_t err = static_cast<int32_t>(esp_task_wdt_status(nullptr));
+  auto err = static_cast<int32_t>(esp_task_wdt_status(nullptr));
   if (err != ESP_OK) {
     err = static_cast<int32_t>(esp_task_wdt_add(nullptr));
   }

@@ -11,18 +11,22 @@
 namespace kb::port::esp32::sdk {
 
 namespace {
-temperature_sensor_handle_t g_sensor = nullptr; // the one sensor, installed by the first start
+// The one sensor, installed by the first start.
+temperature_sensor_handle_t& Sensor() noexcept {
+  static temperature_sensor_handle_t handle = nullptr;
+  return handle;
+}
 constexpr float kMilliPerDegree = 1000.0F;
 } // namespace
 
 int32_t DieTemperatureStart(int32_t min_c, int32_t max_c) noexcept {
   temperature_sensor_config_t config = TEMPERATURE_SENSOR_CONFIG_DEFAULT(min_c, max_c);
-  int32_t err = static_cast<int32_t>(temperature_sensor_install(&config, &g_sensor));
+  auto err = static_cast<int32_t>(temperature_sensor_install(&config, &Sensor()));
   if (err == ESP_OK) {
-    err = static_cast<int32_t>(temperature_sensor_enable(g_sensor));
+    err = static_cast<int32_t>(temperature_sensor_enable(Sensor()));
     if (err != ESP_OK) {
-      static_cast<void>(temperature_sensor_uninstall(g_sensor));
-      g_sensor = nullptr;
+      static_cast<void>(temperature_sensor_uninstall(Sensor()));
+      Sensor() = nullptr;
     }
   }
   return err;
@@ -30,7 +34,7 @@ int32_t DieTemperatureStart(int32_t min_c, int32_t max_c) noexcept {
 
 int32_t DieTemperatureRead(int32_t& milli_c) noexcept {
   float celsius = 0.0F;
-  int32_t err = static_cast<int32_t>(temperature_sensor_get_celsius(g_sensor, &celsius));
+  auto err = static_cast<int32_t>(temperature_sensor_get_celsius(Sensor(), &celsius));
   if (err == ESP_OK) {
     if (std::isfinite(celsius)) { // NaN or infinity is the sensor failing, not a temperature
       milli_c = static_cast<int32_t>(celsius * kMilliPerDegree);
