@@ -42,6 +42,7 @@ constexpr int32_t kSensorMaxC = 100;
 namespace detail {
 
 SystemState& State() noexcept {
+  // codeql::misra_deviation_next_line(DEV-003)
   static SystemState state{};
   return state;
 }

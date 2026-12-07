@@ -13,6 +13,7 @@ namespace kb::port::esp32::sdk {
 namespace {
 // The one sensor, installed by the first start.
 temperature_sensor_handle_t& Sensor() noexcept {
+  // codeql::misra_deviation_next_line(DEV-001)
   static temperature_sensor_handle_t handle = nullptr;
   return handle;
 }

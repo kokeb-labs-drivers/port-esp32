@@ -50,7 +50,7 @@ kb::Status Watchdog::startHardware(kb::Milliseconds window) noexcept {
 
 kb::Status Watchdog::Arm(kb::Milliseconds window) noexcept {
   kb::Status status = kb::Status::InvalidArgument;
-  if ((window.Count() > 0U) && (window <= config_.max_window)) {
+  if ((window.Count() > 0U) && (window.Count() <= config_.max_window.Count())) {
     status = startHardware(window);
   } else {
     status = error_.Set(kb::Status::InvalidArgument, esp_err::kInvalidArg);

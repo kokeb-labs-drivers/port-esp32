@@ -12,17 +12,18 @@ deviations:
       src/boundary/can.cpp
       src/boundary/i2c.cpp
       src/boundary/spi.cpp
+      src/boundary/tsens.cpp
       src/boundary/uart.cpp
     reason: >-
       ESP-IDF returns its driver objects as handles (i2c_master_bus_handle_t, spi_device_handle_t, the UART event
-      QueueHandle_t, adc_oneshot_unit_handle_t, adc_cali_handle_t, twai_handle_t) that must outlive every call of
+      QueueHandle_t, adc_oneshot_unit_handle_t, adc_cali_handle_t, twai_handle_t, temperature_sensor_handle_t) that must outlive every call of
       the port object that created them, and no SDK type may appear in the port's public headers. The boundary
       files keep them in one table per peripheral, indexed by the hardware number or a slot; a function-local
       static is the form with a defined initialisation point (constant initialisation, no static-order
       dependency). The SPI transaction descriptors (one per device slot, which must outlive a polling_start whose
       polling_end timed out, or a queued one until its result was taken), the SPI DMA buffer pointers, the UART queue
       lengths, the SPI zero buffer and the ADC continuous handle with the port stream its IRAM callbacks feed (one
-      continuous driver per chip; a second open is refused with ESP_ERR_NOT_ALLOWED) are tables of the same kind.
+      continuous driver per chip; a second open is refused with ESP_ERR_NOT_ALLOWED) are tables of the same kind; the die temperature sensor handle is a table of one (one sensor per chip).
     mitigation: >-
       Each table is reached only through one accessor in an anonymous namespace of its boundary file
       (src/boundary/<component>.cpp) and holds SDK handles (and, for SPI, the transaction descriptors and the DMA
@@ -32,7 +33,8 @@ deviations:
       objects ever write one entry. An entry is written by its owner's EnsureReady() after the claim succeeded (only
       the claimant reaches it) and cleared by its Release() under the owner's lock (I2C, UART, SPI bus), the ADC
       unit's lock, or, for CAN, after the controller stopped accepting calls; the UART queue length is set only after
-      the driver install succeeded. The host tests exercise every accessor over the ESP-IDF fakes, including a refused
+      the driver install succeeded; the sensor handle is written by the first successful temperature start (one
+      task at a time, through an atomic phase of DEV-003) and cleared only when its enable failed. The host tests exercise every accessor over the ESP-IDF fakes, including a refused
       second owner and the release paths.
     approved_by: maintainer
     date: 2026-11-14
@@ -64,11 +66,13 @@ deviations:
       src/gpio.cpp
       src/pwm.cpp
       src/spi.cpp
+      src/system.cpp
     reason: >-
       A few facts belong to the chip, not to one port object, and every object must see the same copy: which GPIO
       pins, SPI device slots and ADC channel slots are taken (one owner per pin across every peripheral); the
       frequency, resolution and users of each LEDC timer (shared by its channels); the users and lock of each ADC
-      unit; whether the port installed the GPIO ISR service; and, per task, the outcome of that task's last call
+      unit; whether the port installed the GPIO ISR service; the reset cause read once per boot, the armed window
+      of the task watchdog and the setup phase of the die temperature sensor; and, per task, the outcome of that task's last call
       on each shared object (thread storage, so a task never reads another task's failure). kb-core types have no
       singletons and no static constructors, so each fact is a function-local static (thread_local for the
       per-task records) with constant initialisation.
@@ -78,8 +82,12 @@ deviations:
       timer record is changed only while its busy flag is held (a few 1 ms tries, then Busy), the ADC unit count
       only under the unit's kb::rtos::Mutex, which is created once through an atomic state; the per-task records
       are written and read only by their own task. None of the tables needs a critical section or an RTOS call to
-      read. The host tests cover the claims across peripherals, the shared timer refusal, the ADC unit
-      release under its lock and two threads reading their own records from one controller.
+      read. The reset cause, the watchdog window and phase and the sensor phase are lock-free atomics in one
+      accessor (State() in system.cpp): the cause is stored once by compare-and-swap, the phases change by
+      compare-and-swap so one task at a time sets up, and the window is written only by the task that won the
+      phase. The host tests cover the claims across peripherals, the shared timer refusal, the ADC unit
+      release under its lock and two threads reading their own records from one controller, and the watchdog and system tests (a second arm,
+      a concurrent arm, the cause read once, a concurrent sensor start).
     approved_by: maintainer
     date: 2026-11-14
     review_by: 2027-11-14
