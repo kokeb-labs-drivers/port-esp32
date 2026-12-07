@@ -35,9 +35,13 @@ kb::Status Watchdog::startHardware(kb::Milliseconds window) noexcept {
       state.twdt_phase.store(detail::kPhaseIdle);
     }
   } else if (expected == detail::kPhaseDone) {
-    status = (state.twdt_window_ms.load() == window.Count())
-                 ? error_.Clear()
-                 : error_.Set(kb::Status::AlreadyStarted, esp_err::kInvalidState);
+    if (state.twdt_window_ms.load() == window.Count()) {
+      // The same window: the calling task must be watched too (safe when it already is).
+      const int32_t err = sdk::TwdtSubscribeSelf();
+      status = error_.Set(MapEspErr(err), err);
+    } else {
+      status = error_.Set(kb::Status::AlreadyStarted, esp_err::kInvalidState);
+    }
   } else {
     status = error_.Set(kb::Status::Busy, esp_err::kNotFinished); // another task is arming
   }
@@ -55,7 +59,10 @@ kb::Status Watchdog::Arm(kb::Milliseconds window) noexcept {
 }
 
 void Watchdog::Kick() noexcept {
-  const bool reached = Armed() && (sdk::TwdtReset() == esp_err::kOk);
+  bool reached = false;
+  if (Armed()) {
+    reached = (sdk::TwdtReset() == esp_err::kOk);
+  }
   if (!reached) {
     static_cast<void>(refused_.fetch_add(1U, std::memory_order_relaxed));
   }

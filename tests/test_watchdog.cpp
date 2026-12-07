@@ -176,6 +176,24 @@ KB_TEST("watchdog: a second object sees the first one's window and cannot change
   KB_CHECK_EQ(fake::Calls("esp_task_wdt_reset"), 1U);
 }
 
+KB_TEST("watchdog: the same window armed from another task subscribes that task too") {
+  Fresh();
+  NewBoot();
+  esp::Watchdog dog{esp::WatchdogConfig{}};
+  KB_REQUIRE(dog.Arm(kb::Milliseconds{100U}) == Status::Ok);
+  fake::CurrentTask(2);
+  KB_CHECK(!fake::TwdtSubscribed(2));
+  KB_CHECK_EQ(dog.Arm(kb::Milliseconds{100U}), Status::Ok);
+  KB_CHECK(fake::TwdtSubscribed(2));
+  dog.Kick();
+  KB_CHECK_EQ(dog.RefusedKicks(), 0U);
+  KB_CHECK_EQ(dog.Arm(kb::Milliseconds{100U}), Status::Ok); // a task subscribed already is fine
+  fake::CurrentTask(3);
+  fake::Fail("esp_task_wdt_add", ESP_ERR_NO_MEM);
+  KB_CHECK_EQ(dog.Arm(kb::Milliseconds{100U}), Status::Fault); // not watched: not Ok
+  KB_CHECK_EQ(fake::TwdtConfig().timeout_ms, 100U);
+}
+
 KB_TEST("watchdog: a kick from a task the TWDT does not watch is refused and counted") {
   Fresh();
   NewBoot();
