@@ -1,6 +1,6 @@
-// System: the reset cause read once per boot, restart and the die temperature. Platform-free; every SDK
-// call goes through sdk.hpp (src/boundary/system.cpp). SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// System: the reset cause read once per boot, restart and the die temperature. Platform-free; every
+// SDK call goes through sdk.hpp (src/boundary/system.cpp). SPDX-License-Identifier: MIT Copyright
+// (c) 2026 The port-esp32 authors
 #include "kb/port/esp32/system.hpp"
 
 // Lock-free phases shared between tasks (deviations/deviations.yml, DEV-003).
@@ -22,7 +22,8 @@ namespace {
 constexpr int32_t kSensorMinC = 20;
 constexpr int32_t kSensorMaxC = 100;
 
-// Starts the sensor once; Ok when it runs. One task sets it up; a second caller meanwhile gets Busy.
+// Starts the sensor once; Ok when it runs. One task sets it up; a second caller meanwhile gets
+// Busy.
 [[nodiscard]] int32_t StartSensor(detail::SystemState& state) noexcept {
   int32_t err = esp_err::kOk;
   uint8_t expected = detail::kPhaseIdle;

@@ -283,12 +283,14 @@ struct AdcStreamSetup {
 void Restart() noexcept;
 /**
  * @brief Sets the task watchdog to `timeout_ms`, panic on a missed kick, watching the idle tasks of
- * `idle_core_mask`: esp_task_wdt_reconfigure(), or esp_task_wdt_init() when it was not initialised yet.
+ * `idle_core_mask`: esp_task_wdt_reconfigure(), or esp_task_wdt_init() when it was not initialised
+ * yet.
  */
 [[nodiscard]] int32_t TwdtConfigure(uint32_t timeout_ms, uint32_t idle_core_mask) noexcept;
 /** @brief Subscribes the calling task (ESP_OK also when it is subscribed already). */
 [[nodiscard]] int32_t TwdtSubscribeSelf() noexcept;
-/** @brief esp_task_wdt_reset() for the calling task; ESP_ERR_NOT_FOUND when it is not subscribed. */
+/** @brief esp_task_wdt_reset() for the calling task; ESP_ERR_NOT_FOUND when it is not subscribed.
+ */
 [[nodiscard]] int32_t TwdtReset() noexcept;
 /** @brief Installs and enables the die temperature sensor for `min_c` to `max_c` degrees Celsius;
  * ESP_ERR_NOT_SUPPORTED on a chip without one. */

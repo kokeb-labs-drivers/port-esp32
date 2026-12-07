@@ -1,6 +1,6 @@
-// System over the fake esp_system and temperature sensor: the reset reason map, the restart, the die
-// temperature. Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// System over the fake esp_system and temperature sensor: the reset reason map, the restart, the
+// die temperature. Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32
+// authors
 #include <array>
 #include <cstdint>
 #include <limits>
@@ -24,7 +24,7 @@ KB_TEST("system: each SDK reset reason maps to its kb reason") {
     esp_reset_reason_t sdk;
     ResetReason reason;
   };
-  const std::array<Row, 15> rows{{{ESP_RST_UNKNOWN, ResetReason::Unknown},
+  const std::array<Row, 14> rows{{{ESP_RST_UNKNOWN, ResetReason::Unknown},
                                   {ESP_RST_POWERON, ResetReason::PowerOn},
                                   {ESP_RST_EXT, ResetReason::External},
                                   {ESP_RST_SW, ResetReason::Software},
@@ -37,14 +37,16 @@ KB_TEST("system: each SDK reset reason maps to its kb reason") {
                                   {ESP_RST_SDIO, ResetReason::Other},
                                   {ESP_RST_USB, ResetReason::Other},
                                   {ESP_RST_JTAG, ResetReason::Other},
-                                  {ESP_RST_EFUSE, ResetReason::Other},
-                                  {static_cast<esp_reset_reason_t>(99), ResetReason::Unknown}}};
+                                  {ESP_RST_EFUSE, ResetReason::Other}}};
   for (const Row& row : rows) {
     Fresh();
     NewBoot();
     fake::ResetReason(row.sdk);
     KB_CHECK(esp::System{}.ResetCause() == row.reason);
   }
+  KB_CHECK(esp::MapEspResetReason(kb_test::Rt(99)) ==
+           ResetReason::Unknown); // a value this port does not know
+  KB_CHECK(esp::MapEspResetReason(kb_test::Rt(-1)) == ResetReason::Unknown);
 }
 
 KB_TEST("system: the reset reason is read once however often it is asked") {
@@ -104,9 +106,11 @@ KB_TEST("system: a failing or implausible reading is an error, not a number") {
   fake::Fail("temperature_sensor_get_celsius", ESP_ERR_TIMEOUT);
   KB_CHECK(FailedWith(sys.DieTemperatureMilliCelsius(), Status::Timeout, ESP_ERR_TIMEOUT));
   fake::DieCelsius(5000.0F);
-  KB_CHECK(FailedWith(sys.DieTemperatureMilliCelsius(), Status::BusError, ESP_ERR_INVALID_RESPONSE));
+  KB_CHECK(
+      FailedWith(sys.DieTemperatureMilliCelsius(), Status::BusError, ESP_ERR_INVALID_RESPONSE));
   fake::DieCelsius(std::numeric_limits<float>::quiet_NaN());
-  KB_CHECK(FailedWith(sys.DieTemperatureMilliCelsius(), Status::BusError, ESP_ERR_INVALID_RESPONSE));
+  KB_CHECK(
+      FailedWith(sys.DieTemperatureMilliCelsius(), Status::BusError, ESP_ERR_INVALID_RESPONSE));
 }
 
 KB_TEST("system: a sensor being set up by another task makes this call Busy") {
@@ -116,7 +120,8 @@ KB_TEST("system: a sensor being set up by another task makes this call Busy") {
   static esp::System* inner_sys = &sys;
   static kb::Result<int32_t> inner = kb::Result<int32_t>::Success(0);
   fake::Hook(
-      "temperature_sensor_install", [](void*) { inner = inner_sys->DieTemperatureMilliCelsius(); }, nullptr);
+      "temperature_sensor_install", [](void*) { inner = inner_sys->DieTemperatureMilliCelsius(); },
+      nullptr);
   KB_CHECK(sys.DieTemperatureMilliCelsius().IsOk());
   KB_CHECK(FailedWith(inner, Status::Busy, ESP_ERR_NOT_FINISHED));
 }

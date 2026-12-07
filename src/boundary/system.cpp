@@ -1,6 +1,6 @@
-// Boundary file (deviations/boundary-files.yml): the reset reason, restart and die temperature sensor of
-// ESP-IDF v5.5 behind sdk.hpp. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Boundary file (deviations/boundary-files.yml): the reset reason, restart and die temperature
+// sensor of ESP-IDF v5.5 behind sdk.hpp. SPDX-License-Identifier: MIT Copyright (c) 2026 The
+// port-esp32 authors
 #include <cstdint>
 
 #include "driver/temperature_sensor.h"
@@ -42,7 +42,8 @@ void Restart() noexcept {
 namespace {
 temperature_sensor_handle_t g_sensor = nullptr; // the one sensor, installed by the first start
 constexpr float kMilliPerDegree = 1000.0F;
-constexpr float kPlausibleMinC = -300.0F; // a reading outside this is the sensor failing, not the die
+constexpr float kPlausibleMinC =
+    -300.0F; // a reading outside this is the sensor failing, not the die
 constexpr float kPlausibleMaxC = 1000.0F;
 } // namespace
 

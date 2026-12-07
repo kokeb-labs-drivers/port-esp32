@@ -1,8 +1,9 @@
 /**
  * @file system_state.hpp
- * @brief The state the port keeps once per chip, not per object: the reset cause read once per boot, the
- * armed phase and window of the task watchdog, and the die temperature sensor's setup phase. Private to the
- * port; platform-free. Defined in system.cpp, used by system.cpp and watchdog.cpp.
+ * @brief The state the port keeps once per chip, not per object: the reset cause read once per
+ * boot, the armed phase and window of the task watchdog, and the die temperature sensor's setup
+ * phase. Private to the port; platform-free. Defined in system.cpp, used by system.cpp and
+ * watchdog.cpp.
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The port-esp32 authors

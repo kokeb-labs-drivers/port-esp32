@@ -1,7 +1,7 @@
-// Watchdog: the arm rules (refuse a second window, refuse a kick before the arm) over the TWDT, whose armed
-// state is kept once per chip. Platform-free; every SDK call goes through sdk.hpp (src/boundary/watchdog.cpp).
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Watchdog: the arm rules (refuse a second window, refuse a kick before the arm) over the TWDT,
+// whose armed state is kept once per chip. Platform-free; every SDK call goes through sdk.hpp
+// (src/boundary/watchdog.cpp). SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32
+// authors
 #include "kb/port/esp32/watchdog.hpp"
 
 // Lock-free phases and counters shared between tasks (deviations/deviations.yml, DEV-003).

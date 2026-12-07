@@ -1,7 +1,7 @@
-// Watchdog over the fake task watchdog: the arm rules, the refused kick before the arm, the second object, the
-// calling task, the SDK steps of the arm, and the kb-core Watchdog contract (the host fake's scenario run on
-// both). Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Watchdog over the fake task watchdog: the arm rules, the refused kick before the arm, the second
+// object, the calling task, the SDK steps of the arm, and the kb-core Watchdog contract (the host
+// fake's scenario run on both). Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 The
+// port-esp32 authors
 #include <array>
 #include <cstdint>
 
@@ -13,8 +13,8 @@
 namespace {
 using kb::utils::ResetReason;
 
-// A new boot: the port has not armed the watchdog or read the reset reason yet (a test seam, the state is the
-// port's).
+// A new boot: the port has not armed the watchdog or read the reset reason yet (a test seam, the
+// state is the port's).
 void NewBoot() {
   namespace detail = kb::port::esp32::detail;
   detail::State().cause.store(detail::kCauseUnread);
@@ -50,7 +50,8 @@ KB_TEST("watchdog: a kick before the arm is refused, counted and calls nothing")
   KB_CHECK_EQ(fake::Calls("esp_task_wdt_reset"), 0U);
   KB_CHECK_EQ(dog.RefusedKicks(), 1U);
   KB_CHECK(!dog.Armed());
-  KB_CHECK_EQ(dog.Arm(kb::Milliseconds{0U}), Status::InvalidArgument); // a refused window arms nothing
+  KB_CHECK_EQ(dog.Arm(kb::Milliseconds{0U}),
+              Status::InvalidArgument); // a refused window arms nothing
   dog.Kick();
   KB_CHECK_EQ(fake::Calls("esp_task_wdt_reset"), 0U);
   KB_CHECK_EQ(dog.RefusedKicks(), 2U);
@@ -61,14 +62,15 @@ KB_TEST("watchdog: a kick before the arm is refused, counted and calls nothing")
   KB_CHECK_EQ(dog.RefusedKicks(), 2U);
 }
 
-KB_TEST("watchdog: arm sets the timeout and panic, subscribes the task, and the same window again is Ok") {
+KB_TEST("watchdog: arm sets the timeout and panic, subscribes the task, and the same window again "
+        "is Ok") {
   Fresh();
   NewBoot();
   esp::Watchdog dog{esp::WatchdogConfig{}};
   KB_CHECK_EQ(dog.Arm(kb::Milliseconds{0U}), Status::InvalidArgument);
   KB_CHECK_EQ(dog.Arm(kb::Milliseconds{30001U}), Status::InvalidArgument);
   KB_CHECK(FailedWith(dog.LastError(), Status::InvalidArgument, ESP_ERR_INVALID_ARG));
-  KB_CHECK_EQ(fake::Calls("esp_task_wdt_reconfigure"), 0U); // a refused window changes nothing
+  KB_CHECK_EQ(fake::Calls("esp_task_wdt_reconfigure"), 0U);   // a refused window changes nothing
   KB_CHECK_EQ(dog.Arm(kb::Milliseconds{30000U}), Status::Ok); // the longest
   KB_CHECK_EQ(fake::TwdtConfig().timeout_ms, 30000U);
   KB_CHECK(fake::TwdtConfig().trigger_panic);
@@ -83,7 +85,8 @@ KB_TEST("watchdog: arm sets the timeout and panic, subscribes the task, and the 
   KB_CHECK_EQ(fake::TwdtConfig().timeout_ms, 30000U); // the running window was not rewritten
 }
 
-KB_TEST("watchdog: the window never shrinks and the idle mask and the longest window are the config's") {
+KB_TEST("watchdog: the window never shrinks and the idle mask and the longest window are the "
+        "config's") {
   Fresh();
   NewBoot();
   esp::WatchdogConfig config{};
@@ -122,7 +125,8 @@ KB_TEST("watchdog: a refused SDK step leaves the port unarmed and the arm can be
   KB_CHECK_EQ(dog.Arm(kb::Milliseconds{100U}), Status::Fault);
   KB_CHECK(FailedWith(dog.LastError(), Status::Fault, ESP_ERR_NO_MEM));
   KB_CHECK(!dog.Armed());
-  KB_CHECK_EQ(dog.Arm(kb::Milliseconds{200U}), Status::Ok); // another window is fine: nothing was armed
+  KB_CHECK_EQ(dog.Arm(kb::Milliseconds{200U}),
+              Status::Ok); // another window is fine: nothing was armed
   KB_CHECK(dog.Armed());
   KB_CHECK_EQ(fake::TwdtConfig().timeout_ms, 200U);
   KB_CHECK(dog.LastError().IsOk());
@@ -145,8 +149,8 @@ KB_TEST("watchdog: an arm in progress makes a second arm Busy and arms nothing")
   static esp::Watchdog* second = &other;
   inner = Status::Ok;
   fake::Hook(
-      "esp_task_wdt_reconfigure",
-      [](void*) { inner = second->Arm(kb::Milliseconds{300U}); }, nullptr);
+      "esp_task_wdt_reconfigure", [](void*) { inner = second->Arm(kb::Milliseconds{300U}); },
+      nullptr);
   KB_CHECK_EQ(dog.Arm(kb::Milliseconds{100U}), Status::Ok);
   KB_CHECK_EQ(inner, Status::Busy);
   KB_CHECK(FailedWith(other.LastError(), Status::Busy, ESP_ERR_NOT_FINISHED));
