@@ -1,3 +1,4 @@
+// clang-format off
 /**
  * @file system.hpp
  * @brief `kb::port::esp32::System`: the reset cause, a software restart and the die temperature of
@@ -7,8 +8,7 @@
  * | --- | --- |
  * | `ResetCause()` | Why the part last reset, read from the SDK on first use and kept (see below) |
  * | `Restart()` | Calls `esp_restart()`; it does not return on a target |
- * | `DieTemperatureMilliCelsius()` | One reading of the on-die temperature sensor, in thousandths
- * of a degree Celsius |
+ * | `DieTemperatureMilliCelsius()` | One reading of the on-die temperature sensor, in thousandths of a degree Celsius |
  *
  * The reset cause is read once per boot for the whole port: the first call of
  * `System::ResetCause()` or `Watchdog::ResetCause()` reads `esp_reset_reason()`, every later call
@@ -32,12 +32,12 @@
  * | `Unsupported` | The chip has no temperature sensor in ESP-IDF |
  * | `Busy` | Another task is starting the sensor |
  * | `BusError` | The sensor returned a number that is not finite (`ESP_ERR_INVALID_RESPONSE`) |
- * | `InvalidArgument`, `Fault`, ... | The SDK refused the setup or the reading; `Detail()` is the
- * `esp_err_t` |
+ * | `InvalidArgument`, `Fault`, ... | The SDK refused the setup or the reading; `Detail()` is the `esp_err_t` |
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The port-esp32 authors
  */
+// clang-format on
 #ifndef KB_PORT_ESP32_SYSTEM_HPP
 #define KB_PORT_ESP32_SYSTEM_HPP
 

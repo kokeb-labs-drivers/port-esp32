@@ -1,47 +1,47 @@
+// clang-format off
 /**
  * @file watchdog.hpp
  * @brief `kb::port::esp32::Watchdog`: the ESP-IDF task watchdog (TWDT) as `kb::iface::Watchdog`.
  *
  * | Call | What |
  * | --- | --- |
- * | `Arm(window)` | Sets the TWDT timeout to `window` and subscribes the calling task; the port
- * never unsubscribes or stops it | | `Kick()` | `esp_task_wdt_reset()` for the calling task;
- * refused (counted, nothing called) until `Arm()` has succeeded | | `ResetCause()` | Why the part
- * last reset, read once per boot (see system.hpp) |
+ * | `Arm(window)` | Sets the TWDT timeout to `window` and subscribes the calling task; the port never unsubscribes or stops it |
+ * | `Kick()` | `esp_task_wdt_reset()` for the calling task; refused (counted, nothing called) until `Arm()` has succeeded |
+ * | `ResetCause()` | Why the part last reset, read once per boot (see system.hpp) |
  *
- * What this watchdog is: the TWDT is software supervision. A hardware timer of the chip counts the
- * timeout and an interrupt checks that every subscribed task kicked within it, so it catches a
- * stalled task, not a CPU that runs with interrupts disabled. The port sets the TWDT to panic on a
- * missed kick, so a missed window ends in a reset through the panic handler; whether the part then
- * restarts depends on the application's panic configuration (`CONFIG_ESP_SYSTEM_PANIC`), which this
- * port does not change. After such a reset `ResetCause()` is expected to read `Watchdog`; confirm
- * it on the target.
+ * What this watchdog is: the TWDT is software supervision. A timer of the chip counts the timeout and an
+ * interrupt checks that every subscribed task kicked within it, so it catches a stalled task, not a CPU
+ * that runs with interrupts disabled. The port sets the TWDT to panic on a missed kick, so a missed window
+ * ends in the panic handler; whether the part then restarts depends on the application's panic
+ * configuration (`CONFIG_ESP_SYSTEM_PANIC`), which this port does not change. After such a reset
+ * `ResetCause()` is expected to read `Watchdog`; confirm it on the target. The application must build with
+ * `CONFIG_ESP_TASK_WDT_EN=y`, or the TWDT functions are missing and the link fails.
  *
- * One task is watched: the task that made the successful `Arm()` call. Kick from that task. A kick
- * from any other task is refused by the SDK (`ESP_ERR_NOT_FOUND`) and counted in `RefusedKicks()`.
- * `Kick()` is for task context only (the SDK takes a short critical section), never from an
- * interrupt handler.
+ * One task is watched: the task that made the successful `Arm()` call (a second `Arm()` with the same
+ * window from another task watches that task too). Kick from a watched task. A kick from any other task
+ * is refused by the SDK (`ESP_ERR_NOT_FOUND`) and counted in `RefusedKicks()`; the SDK logs that inside a
+ * critical section, so a wrong-task kick is slow and must not be a habit. `Kick()` is for task context
+ * only (the SDK takes a short critical section), never from an interrupt handler.
  *
- * The TWDT exists once per chip, so the armed state belongs to the port, not to the object: a
- * second `Watchdog` sees the first one's window. `Arm()` with the same window is `Ok` and changes
- * nothing; with another window it is `AlreadyStarted`.
+ * The TWDT exists once per chip, so the armed state belongs to the port, not to the object: a second
+ * `Watchdog` sees the first one's window. `Arm()` with the same window is `Ok`; with another window it is
+ * `AlreadyStarted` and nothing is changed.
  *
- * `Arm()` makes bounded SDK calls only (it never waits). The TWDT counts in milliseconds, so the
- * window is used as given (never shorter); `WatchdogConfig::max_window` bounds what `Arm()`
- * accepts.
+ * `Arm()` makes bounded SDK calls only (it never waits). The TWDT counts in milliseconds, so the window is
+ * used as given (never shorter); `WatchdogConfig::max_window` bounds what `Arm()` accepts.
  *
  * | Result of `Arm()` | Meaning |
  * | --- | --- |
- * | `Ok` | Armed, or already armed with the same window |
+ * | `Ok` | Armed, or already armed with the same window (the calling task is watched) |
  * | `InvalidArgument` | Window 0, longer than `max_window`, or refused by the SDK |
  * | `AlreadyStarted` | Armed with another window |
  * | `Busy` | Another task is arming |
- * | other | The SDK refused a step; `LastError().Detail()` is the `esp_err_t`. The TWDT may hold
- * the new timeout without a subscribed task; arm again |
+ * | other | The SDK refused a step; `LastError().Detail()` is the `esp_err_t`. The TWDT may hold the new timeout and panic setting with no task subscribed; arm again |
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The port-esp32 authors
  */
+// clang-format on
 #ifndef KB_PORT_ESP32_WATCHDOG_HPP
 #define KB_PORT_ESP32_WATCHDOG_HPP
 
