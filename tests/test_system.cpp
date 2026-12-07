@@ -107,7 +107,11 @@ KB_TEST("system: a failing or implausible reading is an error, not a number") {
   KB_REQUIRE(sys.DieTemperatureMilliCelsius().IsOk());
   fake::Fail("temperature_sensor_get_celsius", ESP_ERR_TIMEOUT);
   KB_CHECK(FailedWith(sys.DieTemperatureMilliCelsius(), Status::Timeout, ESP_ERR_TIMEOUT));
-  fake::DieCelsius(5000.0F);
+  fake::DieCelsius(125.5F); // a hot die is a reading, not an error
+  const kb::Result<int32_t> hot = sys.DieTemperatureMilliCelsius();
+  KB_REQUIRE(hot.IsOk());
+  KB_CHECK_EQ(hot.Value(), 125500);
+  fake::DieCelsius(std::numeric_limits<float>::infinity());
   KB_CHECK(
       FailedWith(sys.DieTemperatureMilliCelsius(), Status::BusError, ESP_ERR_INVALID_RESPONSE));
   fake::DieCelsius(std::numeric_limits<float>::quiet_NaN());

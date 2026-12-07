@@ -67,8 +67,8 @@ Reset reasons map as follows (`MapEspResetReason()`):
 
 The die temperature sensor is installed and enabled by the first successful reading and stays enabled. It reads
 the die, not the board or the air, and its accuracy depends on the chip and the range (the port asks for 20 to
-100 degrees Celsius): use it to see trends and gross overheating. A reading outside -300 to 1000 degrees or not a
-number is `BusError` (`ESP_ERR_INVALID_RESPONSE`), never a value. A chip without the sensor reports `Unsupported`;
+100 degrees Celsius): use it to see trends and gross overheating. A reading that is not a finite number is
+`BusError` (`ESP_ERR_INVALID_RESPONSE`), never a value. A chip without the sensor reports `Unsupported`;
 a second task calling while the first sets it up gets `Busy`.
 
 | Type | State | Copies |

@@ -31,6 +31,7 @@
  * | value | One reading |
  * | `Unsupported` | The chip has no temperature sensor in ESP-IDF |
  * | `Busy` | Another task is starting the sensor |
+ * | `BusError` | The sensor returned a number that is not finite (`ESP_ERR_INVALID_RESPONSE`) |
  * | `InvalidArgument`, `Fault`, ... | The SDK refused the setup or the reading; `Detail()` is the
  * `esp_err_t` |
  *
