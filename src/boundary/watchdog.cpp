@@ -4,14 +4,27 @@
 
 #include "esp_err.h"
 #include "esp_task_wdt.h"
+#include "kb/port/esp32/watchdog.hpp"
+#include "sdkconfig.h"
 #include "sdk.hpp"
 
 namespace kb::port::esp32::sdk {
 
+
 int32_t TwdtConfigure(uint32_t timeout_ms, uint32_t idle_core_mask) noexcept {
+  uint32_t mask = idle_core_mask;
+  if (mask == kIdleFromSdkconfig) {
+    mask = 0U;
+#ifdef CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0
+    mask |= 1U;
+#endif
+#ifdef CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1
+    mask |= 2U;
+#endif
+  }
   const esp_task_wdt_config_t config = {
       .timeout_ms = timeout_ms,
-      .idle_core_mask = idle_core_mask,
+      .idle_core_mask = mask,
       .trigger_panic = true,
   };
   int32_t err = static_cast<int32_t>(esp_task_wdt_reconfigure(&config));

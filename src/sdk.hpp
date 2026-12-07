@@ -283,8 +283,8 @@ struct AdcStreamSetup {
 void Restart() noexcept;
 /**
  * @brief Sets the task watchdog to `timeout_ms`, panic on a missed kick, watching the idle tasks of
- * `idle_core_mask`: esp_task_wdt_reconfigure(), or esp_task_wdt_init() when it was not initialised
- * yet.
+ * `idle_core_mask` (kIdleFromSdkconfig: the sdkconfig's idle checks): esp_task_wdt_reconfigure(),
+ * or esp_task_wdt_init() when it was not initialised yet.
  */
 [[nodiscard]] int32_t TwdtConfigure(uint32_t timeout_ms, uint32_t idle_core_mask) noexcept;
 /** @brief Subscribes the calling task (ESP_OK also when it is subscribed already). */

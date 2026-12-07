@@ -30,7 +30,7 @@ kb_port_esp32_under_test(kb_port_esp32_full ${KB_PORT_ESP32_CAN_SOURCE} ${KB_POR
 # What the MISRA scans build (ci-misra.yml): the port in both chip variants.
 add_custom_target(kb_port_esp32_scan)
 kb_port_esp32_under_test(kb_port_esp32_minimal ${KB_PORT_ESP32_NO_CAN_SOURCE} ${KB_PORT_ESP32_NO_TSENS_SOURCE}
-  DEFINES KB_FAKE_NO_TWAI KB_FAKE_NO_TSENS KB_FAKE_LINE_FITTING KB_FAKE_IDF_V6 KB_FAKE_TICK_100)
+  DEFINES KB_FAKE_NO_TWAI KB_FAKE_NO_TSENS KB_FAKE_NO_IDLE_CHECK KB_FAKE_LINE_FITTING KB_FAKE_IDF_V6 KB_FAKE_TICK_100)
 
 add_dependencies(kb_port_esp32_scan kb_port_esp32_full kb_port_esp32_minimal)
 

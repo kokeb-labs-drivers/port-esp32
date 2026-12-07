@@ -3,6 +3,7 @@
 // Test code. SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The port-esp32 authors
 #include "sdk.hpp"
+#include "system_state.hpp"
 #include "support.hpp"
 
 #ifdef SOC_TWAI_SUPPORTED
@@ -136,6 +137,15 @@ KB_TEST("minimal: ADC continuous without the IRAM-safe option refuses iram_safe;
   KB_CHECK_EQ(sample.raw, 0x123U);
   KB_CHECK_EQ(sample.channel, 1U);
   KB_CHECK_EQ(sample.unit, 0U);
+}
+
+KB_TEST("minimal: without the sdkconfig idle checks the default watches no idle task") {
+  Fresh();
+  namespace detail = kb::port::esp32::detail;
+  detail::State().twdt_phase.store(detail::kPhaseIdle);
+  esp::Watchdog dog{esp::WatchdogConfig{}};
+  KB_CHECK_EQ(dog.Arm(kb::Milliseconds{100U}), Status::Ok);
+  KB_CHECK_EQ(fake::TwdtConfig().idle_core_mask, 0U);
 }
 
 #ifdef SOC_TEMPERATURE_SENSOR_SUPPORTED

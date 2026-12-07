@@ -59,15 +59,19 @@
 
 namespace kb::port::esp32 {
 
+/** @brief `WatchdogConfig::idle_core_mask`: take the idle task checks from the application's sdkconfig. */
+inline constexpr uint32_t kIdleFromSdkconfig = 0xFFFFFFFFU;
+
 /** @brief What the task watchdog is set to. */
 struct WatchdogConfig {
   /** @brief The longest window `Arm()` accepts. */
   kb::Milliseconds max_window{30000U};
   /**
-   * @brief The idle tasks the TWDT also watches, one bit per core (bit 0 is core 0). Arming
-   * replaces the application's own TWDT settings with this one; 0 watches no idle task.
+   * @brief The idle tasks the TWDT also watches, one bit per core (bit 0 is core 0). The default,
+   * `kIdleFromSdkconfig`, keeps what the sdkconfig asks for (`CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0`
+   * and `_CPU1`); 0 watches no idle task. Arming replaces the application's own TWDT settings.
    */
-  uint32_t idle_core_mask{0U};
+  uint32_t idle_core_mask{kIdleFromSdkconfig};
 };
 
 /** @brief The task watchdog; satisfies kb::iface::Watchdog. */

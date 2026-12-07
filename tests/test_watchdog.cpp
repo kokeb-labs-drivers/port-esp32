@@ -74,7 +74,7 @@ KB_TEST("watchdog: arm sets the timeout and panic, subscribes the task, and the 
   KB_CHECK_EQ(dog.Arm(kb::Milliseconds{30000U}), Status::Ok); // the longest
   KB_CHECK_EQ(fake::TwdtConfig().timeout_ms, 30000U);
   KB_CHECK(fake::TwdtConfig().trigger_panic);
-  KB_CHECK_EQ(fake::TwdtConfig().idle_core_mask, 0U);
+  KB_CHECK_EQ(fake::TwdtConfig().idle_core_mask, 3U); // the default follows sdkconfig: both idle checks on
   KB_CHECK(fake::TwdtSubscribed(1));
   KB_CHECK_EQ(fake::Calls("esp_task_wdt_reconfigure"), 1U);
   KB_CHECK_EQ(fake::Calls("esp_task_wdt_init"), 0U); // it was initialised already
@@ -83,6 +83,16 @@ KB_TEST("watchdog: arm sets the timeout and panic, subscribes the task, and the 
   KB_CHECK_EQ(dog.Arm(kb::Milliseconds{500U}), Status::AlreadyStarted);
   KB_CHECK(FailedWith(dog.LastError(), Status::AlreadyStarted, ESP_ERR_INVALID_STATE));
   KB_CHECK_EQ(fake::TwdtConfig().timeout_ms, 30000U); // the running window was not rewritten
+}
+
+KB_TEST("watchdog: an explicit idle mask of 0 watches no idle task") {
+  Fresh();
+  NewBoot();
+  esp::WatchdogConfig config{};
+  config.idle_core_mask = 0U;
+  esp::Watchdog dog{config};
+  KB_CHECK_EQ(dog.Arm(kb::Milliseconds{100U}), Status::Ok);
+  KB_CHECK_EQ(fake::TwdtConfig().idle_core_mask, 0U);
 }
 
 KB_TEST("watchdog: the window never shrinks and the idle mask and the longest window are the "
