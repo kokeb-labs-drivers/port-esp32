@@ -62,33 +62,35 @@ kb::utils::ResetReason LatchedResetCause() noexcept {
 kb::utils::ResetReason MapEspResetReason(int32_t code) noexcept {
   kb::utils::ResetReason reason = kb::utils::ResetReason::Unknown;
   switch (code) {
-  case esp_reset_code::kPowerOn:
+  case detail::esp_reset_code::kPowerOn:
     reason = kb::utils::ResetReason::PowerOn;
     break;
-  case esp_reset_code::kExternal:
+  case detail::esp_reset_code::kExternal:
     reason = kb::utils::ResetReason::External;
     break;
-  case esp_reset_code::kSoftware:
+  case detail::esp_reset_code::kSoftware:
     reason = kb::utils::ResetReason::Software;
     break;
-  case esp_reset_code::kPanic:
+  case detail::esp_reset_code::kPanic:
+  case detail::esp_reset_code::kCpuLockup:
     reason = kb::utils::ResetReason::Panic;
     break;
-  case esp_reset_code::kIntWdt:
-  case esp_reset_code::kTaskWdt:
-  case esp_reset_code::kOtherWdt:
+  case detail::esp_reset_code::kIntWdt:
+  case detail::esp_reset_code::kTaskWdt:
+  case detail::esp_reset_code::kOtherWdt:
     reason = kb::utils::ResetReason::Watchdog;
     break;
-  case esp_reset_code::kDeepSleep:
+  case detail::esp_reset_code::kDeepSleep:
     reason = kb::utils::ResetReason::Wakeup;
     break;
-  case esp_reset_code::kBrownout:
+  case detail::esp_reset_code::kBrownout:
+  case detail::esp_reset_code::kPwrGlitch:
     reason = kb::utils::ResetReason::Brownout;
     break;
-  case esp_reset_code::kSdio:
-  case esp_reset_code::kUsb:
-  case esp_reset_code::kJtag:
-  case esp_reset_code::kEfuse:
+  case detail::esp_reset_code::kSdio:
+  case detail::esp_reset_code::kUsb:
+  case detail::esp_reset_code::kJtag:
+  case detail::esp_reset_code::kEfuse:
     reason = kb::utils::ResetReason::Other;
     break;
   default:

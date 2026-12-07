@@ -74,7 +74,8 @@ KB_TEST("watchdog: arm sets the timeout and panic, subscribes the task, and the 
   KB_CHECK_EQ(dog.Arm(kb::Milliseconds{30000U}), Status::Ok); // the longest
   KB_CHECK_EQ(fake::TwdtConfig().timeout_ms, 30000U);
   KB_CHECK(fake::TwdtConfig().trigger_panic);
-  KB_CHECK_EQ(fake::TwdtConfig().idle_core_mask, 3U); // the default follows sdkconfig: both idle checks on
+  KB_CHECK_EQ(fake::TwdtConfig().idle_core_mask,
+              3U); // the default follows sdkconfig: both idle checks on
   KB_CHECK(fake::TwdtSubscribed(1));
   KB_CHECK_EQ(fake::Calls("esp_task_wdt_reconfigure"), 1U);
   KB_CHECK_EQ(fake::Calls("esp_task_wdt_init"), 0U); // it was initialised already

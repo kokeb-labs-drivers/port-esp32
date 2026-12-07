@@ -24,7 +24,7 @@ KB_TEST("system: each SDK reset reason maps to its kb reason") {
     esp_reset_reason_t sdk;
     ResetReason reason;
   };
-  const std::array<Row, 14> rows{{{ESP_RST_UNKNOWN, ResetReason::Unknown},
+  const std::array<Row, 16> rows{{{ESP_RST_UNKNOWN, ResetReason::Unknown},
                                   {ESP_RST_POWERON, ResetReason::PowerOn},
                                   {ESP_RST_EXT, ResetReason::External},
                                   {ESP_RST_SW, ResetReason::Software},
@@ -37,7 +37,9 @@ KB_TEST("system: each SDK reset reason maps to its kb reason") {
                                   {ESP_RST_SDIO, ResetReason::Other},
                                   {ESP_RST_USB, ResetReason::Other},
                                   {ESP_RST_JTAG, ResetReason::Other},
-                                  {ESP_RST_EFUSE, ResetReason::Other}}};
+                                  {ESP_RST_EFUSE, ResetReason::Other},
+                                  {ESP_RST_PWR_GLITCH, ResetReason::Brownout},
+                                  {ESP_RST_CPU_LOCKUP, ResetReason::Panic}}};
   for (const Row& row : rows) {
     Fresh();
     NewBoot();

@@ -5,11 +5,10 @@
 #include "esp_err.h"
 #include "esp_task_wdt.h"
 #include "kb/port/esp32/watchdog.hpp"
-#include "sdkconfig.h"
 #include "sdk.hpp"
+#include "sdkconfig.h"
 
 namespace kb::port::esp32::sdk {
-
 
 int32_t TwdtConfigure(uint32_t timeout_ms, uint32_t idle_core_mask) noexcept {
   uint32_t mask = idle_core_mask;

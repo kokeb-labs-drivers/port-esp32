@@ -3,8 +3,8 @@
 // Test code. SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The port-esp32 authors
 #include "sdk.hpp"
-#include "system_state.hpp"
 #include "support.hpp"
+#include "system_state.hpp"
 
 #ifdef SOC_TWAI_SUPPORTED
 #error "the minimal variant is built without TWAI"

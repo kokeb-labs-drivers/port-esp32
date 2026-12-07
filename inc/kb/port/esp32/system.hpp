@@ -47,25 +47,6 @@
 
 namespace kb::port::esp32 {
 
-/** @brief The `esp_reset_reason_t` values this port maps (checked against the SDK in
- * src/boundary/system.cpp). */
-namespace esp_reset_code {
-inline constexpr int32_t kUnknown = 0;   ///< ESP_RST_UNKNOWN.
-inline constexpr int32_t kPowerOn = 1;   ///< ESP_RST_POWERON.
-inline constexpr int32_t kExternal = 2;  ///< ESP_RST_EXT.
-inline constexpr int32_t kSoftware = 3;  ///< ESP_RST_SW.
-inline constexpr int32_t kPanic = 4;     ///< ESP_RST_PANIC.
-inline constexpr int32_t kIntWdt = 5;    ///< ESP_RST_INT_WDT.
-inline constexpr int32_t kTaskWdt = 6;   ///< ESP_RST_TASK_WDT.
-inline constexpr int32_t kOtherWdt = 7;  ///< ESP_RST_WDT.
-inline constexpr int32_t kDeepSleep = 8; ///< ESP_RST_DEEPSLEEP.
-inline constexpr int32_t kBrownout = 9;  ///< ESP_RST_BROWNOUT.
-inline constexpr int32_t kSdio = 10;     ///< ESP_RST_SDIO.
-inline constexpr int32_t kUsb = 11;      ///< ESP_RST_USB.
-inline constexpr int32_t kJtag = 12;     ///< ESP_RST_JTAG.
-inline constexpr int32_t kEfuse = 13;    ///< ESP_RST_EFUSE.
-} // namespace esp_reset_code
-
 /**
  * @brief The reason of an `esp_reset_reason_t` value.
  *
@@ -74,10 +55,10 @@ inline constexpr int32_t kEfuse = 13;    ///< ESP_RST_EFUSE.
  * | `ESP_RST_POWERON` | `PowerOn` |
  * | `ESP_RST_EXT` | `External` |
  * | `ESP_RST_SW` | `Software` |
- * | `ESP_RST_PANIC` | `Panic` |
+ * | `ESP_RST_PANIC`, `ESP_RST_CPU_LOCKUP` | `Panic` |
  * | `ESP_RST_INT_WDT`, `ESP_RST_TASK_WDT`, `ESP_RST_WDT` | `Watchdog` |
  * | `ESP_RST_DEEPSLEEP` | `Wakeup` |
- * | `ESP_RST_BROWNOUT` | `Brownout` |
+ * | `ESP_RST_BROWNOUT`, `ESP_RST_PWR_GLITCH` | `Brownout` |
  * | `ESP_RST_SDIO`, `ESP_RST_USB`, `ESP_RST_JTAG`, `ESP_RST_EFUSE` | `Other` |
  * | `ESP_RST_UNKNOWN` and any value not listed | `Unknown` |
  */

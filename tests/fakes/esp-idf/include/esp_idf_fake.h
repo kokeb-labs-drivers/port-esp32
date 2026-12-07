@@ -4,12 +4,13 @@
  * tests/fakes/esp-idf/fake_esp_idf.cpp (a link seam per SDK call). Every public SDK header the
  * boundary files include is a one-line file in this folder that includes this one.
  *
- * Variants (compile definitions): KB_FAKE_NO_TWAI (a chip without TWAI), KB_FAKE_NO_IDLE_CHECK (no idle task checks in sdkconfig), KB_FAKE_NO_TSENS (a chip
- * without the die temperature sensor), KB_FAKE_LINE_FITTING (the ESP32 calibration scheme instead
- * of curve fitting, with CONFIG_IDF_TARGET_ESP32), KB_FAKE_IDF_V6 (ESP-IDF 6.0: a failed I2C
- * transfer returns ESP_ERR_INVALID_RESPONSE), KB_FAKE_TICK_100 (a 100 Hz RTOS tick, ESP-IDF's
- * default), KB_FAKE_ADC_IRAM_SAFE (CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE). The line-fitting variant
- * also has the ESP32's 2-byte continuous-mode results (type 1).
+ * Variants (compile definitions): KB_FAKE_NO_TWAI (a chip without TWAI), KB_FAKE_NO_IDLE_CHECK (no
+ * idle task checks in sdkconfig), KB_FAKE_NO_TSENS (a chip without the die temperature sensor),
+ * KB_FAKE_LINE_FITTING (the ESP32 calibration scheme instead of curve fitting, with
+ * CONFIG_IDF_TARGET_ESP32), KB_FAKE_IDF_V6 (ESP-IDF 6.0: a failed I2C transfer returns
+ * ESP_ERR_INVALID_RESPONSE), KB_FAKE_TICK_100 (a 100 Hz RTOS tick, ESP-IDF's default),
+ * KB_FAKE_ADC_IRAM_SAFE (CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE). The line-fitting variant also has
+ * the ESP32's 2-byte continuous-mode results (type 1).
  *
  * Test code. SPDX-License-Identifier: MIT
  * Copyright (c) 2026 The port-esp32 authors
@@ -636,7 +637,9 @@ typedef enum {
   ESP_RST_SDIO = 10,
   ESP_RST_USB = 11,
   ESP_RST_JTAG = 12,
-  ESP_RST_EFUSE = 13
+  ESP_RST_EFUSE = 13,
+  ESP_RST_PWR_GLITCH = 14,
+  ESP_RST_CPU_LOCKUP = 15
 } esp_reset_reason_t;
 esp_reset_reason_t esp_reset_reason(void);
 /* The real one never returns; the fake records the call and returns. */

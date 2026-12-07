@@ -58,10 +58,10 @@ Reset reasons map as follows (`MapEspResetReason()`):
 | `ESP_RST_POWERON` | `PowerOn` |
 | `ESP_RST_EXT` | `External` |
 | `ESP_RST_SW` | `Software` |
-| `ESP_RST_PANIC` | `Panic` |
+| `ESP_RST_PANIC`, `ESP_RST_CPU_LOCKUP` | `Panic` |
 | `ESP_RST_INT_WDT`, `ESP_RST_TASK_WDT`, `ESP_RST_WDT` | `Watchdog` |
 | `ESP_RST_DEEPSLEEP` | `Wakeup` |
-| `ESP_RST_BROWNOUT` | `Brownout` |
+| `ESP_RST_BROWNOUT`, `ESP_RST_PWR_GLITCH` | `Brownout` |
 | `ESP_RST_SDIO`, `ESP_RST_USB`, `ESP_RST_JTAG`, `ESP_RST_EFUSE` | `Other` |
 | `ESP_RST_UNKNOWN`, any other value | `Unknown` |
 
