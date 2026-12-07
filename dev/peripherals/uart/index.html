@@ -601,6 +601,8 @@
       
         
       
+        
+      
     
     
     
@@ -953,6 +955,34 @@
     
   
     Clock, delay and log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../watchdog-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Watchdog and system
   
 
     
@@ -1320,7 +1350,7 @@
 <details class="kb-figure-desc">
 <summary>Figure description and sources</summary>
 <p>The driver's Write call reaches the Uart, which takes its writer lock and hands the bytes to ESP-IDF's uart driver with uart_tx_chars, again after eight character times until every byte is in the FIFO, and the bytes go out on TX to the Device. The Device's reply arrives on RX into the uart driver's ring buffer. The driver's Read call takes the reader lock, reports any pending framing, parity or overflow event first, waits up to its timeout for one byte and then takes the bytes already buffered without waiting; the count returns to the driver.</p>
-<p>Drawn from: <a href="../../model/uart-write-read.seq.yml"><code>docs/model/uart-write-read.seq.yml</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/45362451cf22d5570db119ee78866812a1d7341a/inc/kb/port/esp32/uart.hpp"><code>inc/kb/port/esp32/uart.hpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/45362451cf22d5570db119ee78866812a1d7341a/src/boundary/uart.cpp"><code>src/boundary/uart.cpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/45362451cf22d5570db119ee78866812a1d7341a/src/uart.cpp"><code>src/uart.cpp</code></a>.</p>
+<p>Drawn from: <a href="../../model/uart-write-read.seq.yml"><code>docs/model/uart-write-read.seq.yml</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/961cf3d1b7304e1b542d83635a31dff953eda008/inc/kb/port/esp32/uart.hpp"><code>inc/kb/port/esp32/uart.hpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/961cf3d1b7304e1b542d83635a31dff953eda008/src/boundary/uart.cpp"><code>src/boundary/uart.cpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/961cf3d1b7304e1b542d83635a31dff953eda008/src/uart.cpp"><code>src/uart.cpp</code></a>.</p>
 </details>
 <h2 id="pins-and-clock">Pins and clock<a class="headerlink" href="#pins-and-clock" title="Permanent link">&para;</a></h2>
 <table>

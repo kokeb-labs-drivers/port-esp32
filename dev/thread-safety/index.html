@@ -599,6 +599,8 @@
       
         
       
+        
+      
     
     
     
@@ -961,6 +963,12 @@ resource has its own bounded lock, a <code>kb::rtos::Mutex</code> taken with <co
 <td>None</td>
 <td>Stateless</td>
 <td></td>
+</tr>
+<tr>
+<td><code>Watchdog</code>, <code>System</code></td>
+<td>None: the armed phase, the reset cause and the sensor phase are lock-free atomics of the port</td>
+<td><code>Arm()</code> and the first temperature reading are a fixed short sequence of SDK calls, one task at a time</td>
+<td><code>Busy</code> for a second task meanwhile</td>
 </tr>
 </tbody>
 </table>

@@ -597,6 +597,8 @@
       
         
       
+        
+      
     
     
     
@@ -1149,6 +1151,15 @@
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
+<li><code>Watchdog</code> (<code>watchdog.hpp</code>, docs/peripherals/watchdog-system.md): the ESP-IDF task watchdog as <code>kb::iface::Watchdog</code>.
+  <code>Arm()</code> sets the timeout (panic on a missed kick) and subscribes the calling task, <code>Kick()</code> is refused and counted
+  before a successful <code>Arm()</code> (nothing is called) and from a task the TWDT does not watch; the armed phase and window
+  are kept once per chip, so a second object sees them and cannot arm another window (<code>AlreadyStarted</code>); no wait
+  anywhere. Host tests, including the kb-core <code>FakeWatchdog</code> scenario run on both.</li>
+<li><code>System</code> (<code>system.hpp</code>): the reset cause (<code>esp_reset_reason()</code> mapped to <code>kb::utils::ResetReason</code>, read once per
+  boot for the whole port), <code>Restart()</code> over <code>esp_restart()</code> and the die temperature in thousandths of a degree
+  Celsius over <code>temperature_sensor</code> (<code>Unsupported</code> on a chip without it). Not yet compiled against real ESP-IDF
+  headers or run on a chip; see "What is not verified" on the page.</li>
 <li><code>kb_port_irq_save()</code> and <code>kb_port_irq_restore()</code> (<code>src/boundary/irq.cpp</code>): the interrupt-mask pair that kb-core's
   read-modify-write helpers need on a core without atomic instructions (kb-core ADR-0039; ESP32-C3), over
   <code>portSET_INTERRUPT_MASK_FROM_ISR</code> and <code>portCLEAR_INTERRUPT_MASK_FROM_ISR</code>, in IRAM, defined on every target. Host

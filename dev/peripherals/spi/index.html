@@ -601,6 +601,8 @@
       
         
       
+        
+      
     
     
     
@@ -999,6 +1001,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../watchdog-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Watchdog and system
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1378,7 +1408,7 @@ satisfies <code>kb::iface::SpiDevice</code> and <code>kb::iface::SpiClockControl
 <details class="kb-figure-desc">
 <summary>Figure description and sources</summary>
 <p>The driver's Transfer call reaches the SpiDevice, which takes the lock of its SPI host within its timeout; with DMA the frame is first copied into the host's own DMA buffer. ESP-IDF's spi_master starts one polling transaction: it drives chip select low, clocks every byte to the Device and reads its reply, then raises chip select. The SpiDevice waits for the end of the transaction for the frame's wire time plus the timeout, and once more; a transaction that never ends marks the host failed. The result returns to the driver as a kb::Status.</p>
-<p>Drawn from: <a href="../../model/spi-transfer.seq.yml"><code>docs/model/spi-transfer.seq.yml</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/45362451cf22d5570db119ee78866812a1d7341a/inc/kb/port/esp32/spi.hpp"><code>inc/kb/port/esp32/spi.hpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/45362451cf22d5570db119ee78866812a1d7341a/src/boundary/spi.cpp"><code>src/boundary/spi.cpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/45362451cf22d5570db119ee78866812a1d7341a/src/spi.cpp"><code>src/spi.cpp</code></a>.</p>
+<p>Drawn from: <a href="../../model/spi-transfer.seq.yml"><code>docs/model/spi-transfer.seq.yml</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/961cf3d1b7304e1b542d83635a31dff953eda008/inc/kb/port/esp32/spi.hpp"><code>inc/kb/port/esp32/spi.hpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/961cf3d1b7304e1b542d83635a31dff953eda008/src/boundary/spi.cpp"><code>src/boundary/spi.cpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/961cf3d1b7304e1b542d83635a31dff953eda008/src/spi.cpp"><code>src/spi.cpp</code></a>.</p>
 </details>
 <p>A frame is one transaction, so the hardware holds chip select for the whole frame. A read-only frame (<code>tx</code> empty)
 clocks zeros from an internal, word-aligned zero buffer of 64 bytes. The sampling point is ESP-IDF's default
