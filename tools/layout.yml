@@ -16,6 +16,7 @@ header_only:
 internal:
   sdk: the seam between the logic (src/*.cpp) and the boundary (src/boundary/*.cpp); one declaration per SDK operation
   claims: the pin, controller and slot claim tables shared by the sources of gpio, i2c, uart, spi, adc, pwm and can
+  system_state: the reset cause, task watchdog and temperature sensor phases kept once per chip, shared by the sources of system and watchdog
   caller_record: the per-task outcome records shared by the sources of gpio, i2c, uart, spi, adc, pwm and can
 
 # Files of src/boundary/ whose stem is not a public header.

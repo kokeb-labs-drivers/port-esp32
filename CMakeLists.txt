@@ -12,13 +12,14 @@ cmake_minimum_required(VERSION 3.25)
 # One source per public header (src/<stem>.cpp; tools/check_layout.py checks it), plus the internal claim tables.
 set(KB_PORT_ESP32_LOGIC_SOURCES
     src/adc.cpp src/adc_stream.cpp src/caller_record.cpp src/can.cpp src/claims.cpp src/dma.cpp src/gpio.cpp
-    src/i2c.cpp src/log.cpp src/port.cpp src/pwm.cpp src/spi.cpp src/spi_dma.cpp src/time.cpp src/uart.cpp)
+    src/i2c.cpp src/log.cpp src/port.cpp src/pwm.cpp src/spi.cpp src/spi_dma.cpp src/system.cpp src/time.cpp
+    src/uart.cpp src/watchdog.cpp)
 # The only files that include ESP-IDF headers: src/boundary/, one file per SDK component
 # (deviations/boundary-files.yml).
 set(KB_PORT_ESP32_BOUNDARY_SOURCES
     src/boundary/adc.cpp src/boundary/dma.cpp src/boundary/error.cpp src/boundary/gpio.cpp src/boundary/i2c.cpp
-    src/boundary/irq.cpp src/boundary/log.cpp src/boundary/pwm.cpp src/boundary/spi.cpp src/boundary/time.cpp
-    src/boundary/uart.cpp)
+    src/boundary/irq.cpp src/boundary/log.cpp src/boundary/pwm.cpp src/boundary/spi.cpp src/boundary/system.cpp
+    src/boundary/time.cpp src/boundary/uart.cpp src/boundary/watchdog.cpp)
 # CAN: the TWAI boundary on chips that have the controller, else the stub that reports Unsupported.
 set(KB_PORT_ESP32_CAN_SOURCE src/boundary/can.cpp)
 set(KB_PORT_ESP32_NO_CAN_SOURCE src/boundary/no_can.cpp)
@@ -40,7 +41,7 @@ if(ESP_PLATFORM)
                          PRIV_INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/src"
                          REQUIRES kb
                          PRIV_REQUIRES driver esp_adc esp_driver_gpio esp_driver_i2c esp_driver_ledc esp_driver_spi
-                                       esp_driver_uart esp_hw_support esp_mm hal esp_rom esp_timer freertos log)
+                                       esp_driver_tsens esp_driver_uart esp_hw_support esp_mm hal esp_rom esp_system esp_timer freertos log)
   target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_20)
   # The logic is ISO C++20; the boundary files include ESP-IDF headers, which use GNU extensions (anonymous
   # structs in unions, statement expressions), so they build as gnu++20 (deviations/README.md).

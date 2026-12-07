@@ -7,6 +7,15 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Added
 
+- `Watchdog` (`watchdog.hpp`, docs/peripherals/watchdog-system.md): the ESP-IDF task watchdog as `kb::iface::Watchdog`.
+  `Arm()` sets the timeout (panic on a missed kick) and subscribes the calling task, `Kick()` is refused and counted
+  before a successful `Arm()` (nothing is called) and from a task the TWDT does not watch; the armed phase and window
+  are kept once per chip, so a second object sees them and cannot arm another window (`AlreadyStarted`); no wait
+  anywhere. Host tests, including the kb-core `FakeWatchdog` scenario run on both.
+- `System` (`system.hpp`): the reset cause (`esp_reset_reason()` mapped to `kb::utils::ResetReason`, read once per
+  boot for the whole port), `Restart()` over `esp_restart()` and the die temperature in thousandths of a degree
+  Celsius over `temperature_sensor` (`Unsupported` on a chip without it). Not yet compiled against real ESP-IDF
+  headers or run on a chip; see "What is not verified" on the page.
 - `kb_port_irq_save()` and `kb_port_irq_restore()` (`src/boundary/irq.cpp`): the interrupt-mask pair that kb-core's
   read-modify-write helpers need on a core without atomic instructions (kb-core ADR-0039; ESP32-C3), over
   `portSET_INTERRUPT_MASK_FROM_ISR` and `portCLEAR_INTERRUPT_MASK_FROM_ISR`, in IRAM, defined on every target. Host

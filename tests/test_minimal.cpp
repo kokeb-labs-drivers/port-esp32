@@ -137,3 +137,14 @@ KB_TEST("minimal: ADC continuous without the IRAM-safe option refuses iram_safe;
   KB_CHECK_EQ(sample.channel, 1U);
   KB_CHECK_EQ(sample.unit, 0U);
 }
+
+#ifdef SOC_TEMPERATURE_SENSOR_SUPPORTED
+#error "the minimal variant is built without the die temperature sensor"
+#endif
+
+KB_TEST("minimal: a chip without the die temperature sensor reports Unsupported") {
+  Fresh();
+  esp::System sys{};
+  KB_CHECK(FailedWith(sys.DieTemperatureMilliCelsius(), Status::Unsupported, ESP_ERR_NOT_SUPPORTED));
+  KB_CHECK_EQ(fake::Calls("temperature_sensor_install"), 0U);
+}

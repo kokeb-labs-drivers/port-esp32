@@ -25,6 +25,7 @@ kb contracts run on an ESP32 with no ESP-IDF code of their own.
 | `PwmOutput` | `PwmChannel` | `ledc`, low-speed mode |
 | `CanBus` | `CanController` | `twai` (`_v2` handle API), bus-off recovery |
 | `MonotonicClock`, `BusyWait`, `LogSink` | `Clock`, `BusyWait`, `LogSink` | `esp_timer_get_time`, `esp_rom_delay_us`, `esp_log_write` |
+| `Watchdog` | `Watchdog` (and `System`: reset cause, restart, die temperature) | task watchdog (`esp_task_wdt`), `esp_reset_reason`, `esp_restart`, `temperature_sensor` |
 
 Every type is `static_assert`ed against its concepts and its `*Ref`. Every wait is bounded by a configured timeout,
 each capped at `kMaxTimeout` (2 s; kb-core's "no limit" included), and each peripheral page gives a call's worst

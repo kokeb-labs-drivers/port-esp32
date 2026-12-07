@@ -13,6 +13,7 @@
  * | `AdcChannel` | `AdcChannel` | adc.hpp |
  * | `PwmOutput` | `PwmChannel` | pwm.hpp |
  * | `CanBus` | `CanController` | can.hpp |
+ * | `Watchdog` | `Watchdog` | watchdog.hpp |
  * | `MonotonicClock` | `Clock` | time.hpp |
  * | `BusyWait` | `BusyWait` | time.hpp |
  * | `LogSink` | `LogSink` | log.hpp |
@@ -40,9 +41,11 @@
 #include "kb/port/esp32/pwm.hpp"
 #include "kb/port/esp32/spi.hpp"
 #include "kb/port/esp32/spi_dma.hpp"
+#include "kb/port/esp32/system.hpp"
 #include "kb/port/esp32/time.hpp"
 #include "kb/port/esp32/uart.hpp"
 #include "kb/port/esp32/version.hpp"
+#include "kb/port/esp32/watchdog.hpp"
 
 namespace kb::port::esp32 {
 
@@ -58,6 +61,7 @@ static_assert(std::is_constructible_v<kb::iface::CanBusRef, CanController&>);
 static_assert(std::is_constructible_v<kb::iface::MonotonicClockRef, const Clock&>);
 static_assert(std::is_constructible_v<kb::iface::BusyWaitRef, BusyWait&>);
 static_assert(std::is_constructible_v<kb::iface::LogSinkRef, LogSink&>);
+static_assert(std::is_constructible_v<kb::iface::WatchdogRef, Watchdog&>);
 
 } // namespace kb::port::esp32
 

@@ -27,6 +27,7 @@ without a line of ESP-IDF in the driver.
 | LEDC | `PwmOutput` | `PwmChannel` | [PWM](peripherals/pwm.md) |
 | TWAI | `CanBus` | `CanController` | [CAN](peripherals/can.md) |
 | esp_timer, ROM delay, esp_log | `MonotonicClock`, `BusyWait`, `LogSink` | `Clock`, `BusyWait`, `LogSink` | [Clock, delay and log](peripherals/time-log.md) |
+| Task watchdog (TWDT), reset reason, restart, die temperature | `Watchdog` | `Watchdog`, `System` | [Watchdog and system](peripherals/watchdog-system.md) |
 
 The same at a glance: native where the contract maps onto the ESP-IDF driver, adapted where the port adds its own
 logic to meet it (the I2C failure bands, a new SPI clock by adding the device again).
@@ -36,7 +37,7 @@ logic to meet it (the I2C failure bands, a new SPI clock by adding the device ag
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/port-contracts.dark.svg">
   <img src="diagrams/port-contracts.svg"
     alt="Matrix of the kb-core contracts the ESP32 port implements for I2C, SPI, UART, CAN, ADC, PWM, GPIO,
-    clock and log, each marked native, adapted, planned or not available.">
+    clock, log and watchdog, each marked native, adapted, planned or not available.">
 </picture>
 <!-- /figure -->
 

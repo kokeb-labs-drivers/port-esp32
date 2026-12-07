@@ -41,8 +41,8 @@
   },
   "port-contracts": {
     "title": "Contracts on the ESP32 port",
-    "alt": "Matrix of the kb-core contracts the ESP32 port implements for I2C, SPI, UART, CAN, ADC, PWM, GPIO, clock and log, each marked native, adapted, planned or not available.",
-    "description": "Rows are the peripherals I2C, SPI, UART, CAN, ADC, PWM, GPIO, Clock and delay, Log and Pulse output; the columns are the base contract of the peripheral and its extra contracts. Native means the contract maps onto the ESP-IDF driver named in the cell; adapted means the port adds its own logic to meet the contract, such as telling a NACK from a timeout by the elapsed time or adding the SPI device again for a new clock. Planned marks a contract kb-core has not defined yet, and n/a one that the chip or kb-core does not have.",
+    "alt": "Matrix of the kb-core contracts the ESP32 port implements for I2C, SPI, UART, CAN, ADC, PWM, GPIO, clock, log and watchdog, each marked native, adapted, planned or not available.",
+    "description": "Rows are the peripherals I2C, SPI, UART, CAN, ADC, PWM, GPIO, Clock and delay, Log, Watchdog and Pulse output; the columns are the base contract of the peripheral and its extra contracts. Native means the contract maps onto the ESP-IDF driver named in the cell; adapted means the port adds its own logic to meet the contract, such as telling a NACK from a timeout by the elapsed time or adding the SPI device again for a new clock. Planned marks a contract kb-core has not defined yet, and n/a one that the chip or kb-core does not have.",
     "profile": "phone",
     "width": 631,
     "source": "docs/model/port-contracts.matrix.yml",
@@ -56,6 +56,7 @@
       "inc/kb/port/esp32/spi.hpp",
       "inc/kb/port/esp32/time.hpp",
       "inc/kb/port/esp32/uart.hpp",
+      "inc/kb/port/esp32/watchdog.hpp",
       "src/i2c.cpp",
       "src/spi.cpp"
     ],

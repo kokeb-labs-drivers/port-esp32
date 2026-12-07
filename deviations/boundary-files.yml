@@ -38,9 +38,15 @@ boundary_files:
   - path: src/boundary/spi.cpp
     sdk: esp-idf
     status: present
+  - path: src/boundary/system.cpp
+    sdk: esp-idf
+    status: present
   - path: src/boundary/time.cpp
     sdk: esp-idf
     status: present
   - path: src/boundary/uart.cpp
+    sdk: esp-idf
+    status: present
+  - path: src/boundary/watchdog.cpp
     sdk: esp-idf
     status: present

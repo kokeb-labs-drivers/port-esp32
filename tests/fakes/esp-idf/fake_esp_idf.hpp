@@ -168,6 +168,21 @@ void TwaiFeed(const twai_message_t& message);
 [[nodiscard]] uint32_t TwaiBitrateQuanta();
 [[nodiscard]] int TwaiHandlesAlive();
 
+// --- system: reset reason, restart, task watchdog, die temperature
+// ---------------------------------------
+/** @brief What esp_reset_reason() returns (default ESP_RST_POWERON). */
+void ResetReason(esp_reset_reason_t reason);
+/** @brief The task watchdog is initialised before the port arms it (ESP-IDF's default; true). */
+void TwdtInitialised(bool on);
+/** @brief The task that calls into the SDK (a small number; default 1). */
+void CurrentTask(int task);
+[[nodiscard]] bool TwdtIsInitialised();
+[[nodiscard]] const esp_task_wdt_config_t& TwdtConfig();
+[[nodiscard]] bool TwdtSubscribed(int task);
+/** @brief The die temperature sensor reads this many degrees Celsius. */
+void DieCelsius(float celsius);
+[[nodiscard]] bool TsensEnabled();
+
 // --- log
 // ----------------------------------------------------------------------------------------------
 [[nodiscard]] const std::string& LastLog();

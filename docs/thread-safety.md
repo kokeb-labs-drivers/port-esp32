@@ -14,6 +14,7 @@ resource has its own bounded lock, a `kb::rtos::Mutex` taken with `TryLockFor(ti
 | `PwmChannel` | A busy flag per LEDC timer, shared by its channels | One timer change or duty write (a few 1 ms tries) | `Busy` |
 | `OutputPin`, `InputPin` | None | Register writes; one object per pin, used from one context | |
 | `Clock`, `BusyWait`, `LogSink` | None | Stateless | |
+| `Watchdog`, `System` | None: the armed phase, the reset cause and the sensor phase are lock-free atomics of the port | `Arm()` and the first temperature reading are a fixed short sequence of SDK calls, one task at a time | `Busy` for a second task meanwhile |
 
 Rules:
 
