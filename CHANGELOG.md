@@ -13,6 +13,8 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
   (`driver/twai.h` is an `#error`; the CAN boundary uses the `esp_twai` node API, with a receive queue, counters and
   the recovering state kept by the port, and one frame at a time handed to the SDK: the v6 SDK keeps queued frames
   through a bus-off and sends them after it, the v5.5 driver dropped them, and no setpoint may go out after a fault).
+  The v6 CAN state is static, in the port's own table (no heap: `xQueueCreateStatic`; an `rx_queue` over 64 is refused on
+  v6); the callbacks find their controller by the node handle, not by the SDK's user pointer.
   `CanController` and the platform-free logic do not
   change; every semantic difference is in docs/peripherals/can.md ("ESP-IDF 6") and docs/dma.md. `esp_driver_twai`
   joins the component's requirements. Host tests over an ESP-IDF 6 fake (`KB_FAKE_IDF_V6`: the node API, no

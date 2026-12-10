@@ -75,7 +75,7 @@ KB_TEST("can v6: a second owner and every setup failure leave nothing behind") {
     KB_CHECK_EQ(can.EnsureReady(), expect);
     KB_CHECK_EQ(fake::TwaiNodesAlive(), 0);
   };
-  fails("xQueueCreate", ESP_ERR_NO_MEM, Status::Fault);
+  fails("xQueueCreateStatic", ESP_ERR_NO_MEM, Status::Fault);
   fails("xQueueSend", ESP_ERR_NO_MEM, Status::Fault); // the gate token
   fails("twai_new_node_onchip", ESP_ERR_NO_MEM, Status::Fault);
   fails("twai_node_register_event_callbacks", ESP_ERR_INVALID_STATE, Status::NotReady);
@@ -341,6 +341,43 @@ KB_TEST("can v6: a new node is enabled with its error counters at 0") {
   KB_REQUIRE(s.IsOk());
   KB_CHECK_EQ(s.Value().tx_error_counter, 0U);
   KB_CHECK_EQ(s.Value().bus_errors, 0U);
+}
+
+KB_TEST("can v6: the CAN storage is static: no heap, and a receive queue over the cap is refused") {
+  Fresh();
+  esp::CanConfig c = Config();
+  c.rx_queue = 64U; // the cap
+  esp::CanController can{c};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(fake::Calls("heap_caps_aligned_alloc"), 0U);
+  KB_CHECK_EQ(fake::Calls("xQueueCreate"), 0U); // xQueueCreateStatic only
+  KB_CHECK_EQ(can.Release(), Status::Ok);
+  c.rx_queue = 65U;
+  esp::CanController big{c};
+  KB_CHECK_EQ(big.EnsureReady(), Status::InvalidArgument);
+  KB_CHECK_EQ(fake::Calls("twai_new_node_onchip"), 1U); // refused before the SDK
+  c = Config();
+  c.tx_queue = 255U; // not a cap: the port gives the SDK one frame at a time
+  esp::CanController tall{c};
+  KB_CHECK_EQ(tall.EnsureReady(), Status::Ok);
+}
+
+KB_TEST("can v6: the callbacks find their controller by the node, not by the SDK's user pointer") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  fake::TwaiUserContext(nullptr); // a port that trusted the pointer would crash on the next call
+  const std::array<uint8_t, 8> data{1U, 2U, 3U, 4U, 5U, 6U, 7U, 8U};
+  fake::TwaiFeed(0x321U, false, false, 3U, data);
+  CanFrame got{};
+  KB_CHECK_EQ(can.Receive(got, kb::Milliseconds{1U}), Status::Ok);
+  KB_CHECK_EQ(got.id, 0x321U);
+  KB_CHECK_EQ(can.Send(Frame(1U, 1U), kb::Milliseconds{1U}), Status::Ok);
+  fake::TwaiFinishTx(false);
+  KB_CHECK_EQ(can.Status().Value().tx_failed, 1U);
+  fake::TwaiNodeState(TWAI_ERROR_BUS_OFF);
+  fake::TwaiRecoveryReads(1U);
+  KB_CHECK_EQ(can.Recover(kb::Milliseconds{10U}), Status::Ok); // the state-change callback ran
 }
 
 KB_TEST("can v6: Release waits for running calls") {

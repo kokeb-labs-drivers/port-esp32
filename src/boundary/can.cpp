@@ -52,11 +52,14 @@ static_assert(((uint64_t{kMaxTimeout.Count()} + 1U) * configTICK_RATE_HZ) < port
 
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
 // --- ESP-IDF 6: the node API of esp_twai.h
-// -------------------------------------------------------- One table entry per controller. The
-// SDK's receive path is a callback in the interrupt and its transmit path keeps a pointer to the
-// caller's frame until the frame is done, so the entry owns the receive queue, the transmit slots
-// and the counters (every field the interrupt touches is read and written with the compiler's
-// atomic builtins: no <atomic> in the boundary).
+// -------------------------------------------------------- The SDK's receive path is a callback in
+// the interrupt and its transmit path keeps a pointer to the caller's frame until the frame is
+// done, so the port owns a receive queue, the one transmit frame and the counters, in a static
+// table with one entry per controller: no heap. Every field the interrupt touches is read and
+// written with the compiler's atomic builtins (no <atomic> in the boundary).
+// The most receive frames a controller can queue; a larger rx_queue is refused at open. 64 frames
+// are 1 KiB of queue storage per controller.
+constexpr uint32_t kMaxRxFrames = 64U;
 constexpr uint32_t kFlagExtended = 1U;
 constexpr uint32_t kFlagRemote = 2U;
 
@@ -72,11 +75,15 @@ struct RxItem {
 // the SDK's own transmit queue is always empty and a bus-off can neither keep nor send stale
 // frames: the frame in the hardware buffer is lost by the bus-off itself, and nothing waits behind
 // it. The SDK holds a pointer to `frame` and its buffer until the frame is done, so the entry owns
-// them.
+// them. The queues are static (xQueueCreateStatic): their control blocks and storage are here.
 struct TwaiPort {
   twai_node_handle_t node{nullptr};
-  QueueHandle_t rx{nullptr};   // RxItem queue, config.rx_queue deep
+  QueueHandle_t rx{nullptr};   // RxItem queue, config.rx_queue (at most kMaxRxFrames) deep
   QueueHandle_t gate{nullptr}; // one token: whoever holds it may use `frame`
+  StaticQueue_t rx_control{};
+  std::array<uint8_t, kMaxRxFrames * sizeof(RxItem)> rx_storage{};
+  StaticQueue_t gate_control{};
+  std::array<uint8_t, sizeof(uint8_t)> gate_storage{};
   twai_frame_t frame{};
   std::array<uint8_t, kb::iface::kCanMaxDlc> data{};
   uint32_t recovering{0U}; // set before twai_node_recover, cleared by the state-change callback
@@ -84,10 +91,22 @@ struct TwaiPort {
   uint32_t rx_missed{0U};  // received frames dropped because the receive queue was full
 };
 
-std::array<TwaiPort, SOC_TWAI_CONTROLLER_NUM>& TwaiPorts() noexcept {
+IRAM_ATTR std::array<TwaiPort, SOC_TWAI_CONTROLLER_NUM>& TwaiPorts() noexcept {
   // codeql::misra_deviation_next_line(DEV-001)
   static std::array<TwaiPort, SOC_TWAI_CONTROLLER_NUM> ports{};
   return ports;
+}
+
+// The entry of the node a callback runs for. The callbacks ignore the SDK's user pointer, as the
+// ADC callbacks do: nothing is converted from void*. nullptr: the node is not the port's (never).
+[[nodiscard]] [[gnu::always_inline]] inline TwaiPort* PortOf(twai_node_handle_t node) noexcept {
+  TwaiPort* found = nullptr;
+  for (TwaiPort& port : TwaiPorts()) {
+    if ((found == nullptr) && (port.node == node)) {
+      found = &port;
+    }
+  }
+  return found;
 }
 
 [[nodiscard]] [[gnu::always_inline]] inline uint32_t FlagGet(const uint32_t& value) noexcept {
@@ -124,14 +143,16 @@ std::array<TwaiPort, SOC_TWAI_CONTROLLER_NUM>& TwaiPorts() noexcept {
 // new frame and counts it (the queue of the v5 driver did the same).
 IRAM_ATTR bool OnRxDone(twai_node_handle_t node, const twai_rx_done_event_data_t* /*edata*/,
                         void* user_ctx) {
-  TwaiPort& port = *static_cast<TwaiPort*>(user_ctx);
+  static_cast<void>(user_ctx);
+  TwaiPort* const port = PortOf(node);
   std::array<uint8_t, kb::iface::kCanMaxDlc> bytes{};
   twai_frame_t frame{};
   frame.buffer = bytes.data();
   frame.buffer_len = bytes.size();
   BaseType_t woken = pdFALSE;
   // A CAN FD frame is not a classic frame: not delivered (the port is classic CAN, 2.0A/B).
-  if ((twai_node_receive_from_isr(node, &frame) == ESP_OK) && (frame.header.fdf == 0U)) {
+  if ((port != nullptr) && (twai_node_receive_from_isr(node, &frame) == ESP_OK) &&
+      (frame.header.fdf == 0U)) {
     RxItem item{};
     item.id = frame.header.id;
     item.flags = static_cast<uint8_t>(((frame.header.ide != 0U) ? kFlagExtended : 0U) |
@@ -139,8 +160,8 @@ IRAM_ATTR bool OnRxDone(twai_node_handle_t node, const twai_rx_done_event_data_t
     item.dlc = (frame.header.dlc > kb::iface::kCanMaxDlc) ? kb::iface::kCanMaxDlc
                                                           : static_cast<uint8_t>(frame.header.dlc);
     item.data = bytes;
-    if (xQueueSendFromISR(port.rx, &item, &woken) != pdTRUE) {
-      CountUp(port.rx_missed);
+    if (xQueueSendFromISR(port->rx, &item, &woken) != pdTRUE) {
+      CountUp(port->rx_missed);
     }
   }
   return woken == pdTRUE;
@@ -148,26 +169,28 @@ IRAM_ATTR bool OnRxDone(twai_node_handle_t node, const twai_rx_done_event_data_t
 
 // Interrupt: the frame left the SDK (sent, or failed for good). Count a failure. A frame lost by a
 // bus-off never gets here: nothing depends on it (TwaiSend).
-IRAM_ATTR bool OnTxDone(twai_node_handle_t /*node*/, const twai_tx_done_event_data_t* edata,
+IRAM_ATTR bool OnTxDone(twai_node_handle_t node, const twai_tx_done_event_data_t* edata,
                         void* user_ctx) {
-  TwaiPort& port = *static_cast<TwaiPort*>(user_ctx);
-  if (!edata->is_tx_success) {
-    CountUp(port.tx_failed);
+  static_cast<void>(user_ctx);
+  TwaiPort* const port = PortOf(node);
+  if ((port != nullptr) && !edata->is_tx_success) {
+    CountUp(port->tx_failed);
   }
   return false;
 }
 
 // Interrupt: the node left bus-off, so a recovery that was running is over.
-IRAM_ATTR bool OnStateChange(twai_node_handle_t /*node*/,
-                             const twai_state_change_event_data_t* edata, void* user_ctx) {
-  TwaiPort& port = *static_cast<TwaiPort*>(user_ctx);
-  if (edata->new_sta != TWAI_ERROR_BUS_OFF) {
-    FlagPut(port.recovering, 0U);
+IRAM_ATTR bool OnStateChange(twai_node_handle_t node, const twai_state_change_event_data_t* edata,
+                             void* user_ctx) {
+  static_cast<void>(user_ctx);
+  TwaiPort* const port = PortOf(node);
+  if ((port != nullptr) && (edata->new_sta != TWAI_ERROR_BUS_OFF)) {
+    FlagPut(port->recovering, 0U);
   }
   return false;
 }
 
-// Everything TwaiOpen made after the node, and the node.
+// Everything TwaiOpen made after the node. The queues are static: deleting one only retires it.
 void PortFree(TwaiPort& port) noexcept {
   if (port.rx != nullptr) {
     vQueueDelete(port.rx);
@@ -175,13 +198,20 @@ void PortFree(TwaiPort& port) noexcept {
   if (port.gate != nullptr) {
     vQueueDelete(port.gate);
   }
-  port = TwaiPort{};
+  port.node = nullptr;
+  port.rx = nullptr;
+  port.gate = nullptr;
+  FlagPut(port.recovering, 0U);
+  FlagPut(port.tx_failed, 0U); // the counts start again at the next open, as the v5 driver's did
+  FlagPut(port.rx_missed, 0U);
 }
 
-// The receive queue and the transmit gate (its one token in it).
+// The receive queue and the transmit gate (its one token in it), in the entry's own storage.
 [[nodiscard]] esp_err_t PortAllocate(TwaiPort& port, const CanConfig& config) noexcept {
-  port.rx = xQueueCreate(config.rx_queue, static_cast<UBaseType_t>(sizeof(RxItem)));
-  port.gate = xQueueCreate(1U, static_cast<UBaseType_t>(sizeof(uint8_t)));
+  port.rx = xQueueCreateStatic(config.rx_queue, static_cast<UBaseType_t>(sizeof(RxItem)),
+                               port.rx_storage.data(), &port.rx_control);
+  port.gate = xQueueCreateStatic(1U, static_cast<UBaseType_t>(sizeof(uint8_t)),
+                                 port.gate_storage.data(), &port.gate_control);
   const uint8_t token = 0U;
   return ((port.rx != nullptr) && (port.gate != nullptr) &&
           (xQueueSend(port.gate, &token, 0U) == pdTRUE))
@@ -207,7 +237,7 @@ void PortFree(TwaiPort& port) noexcept {
   callbacks.on_state_change = OnStateChange;
   esp_err_t err = twai_new_node_onchip(&node, &port.node);
   if (err == ESP_OK) {
-    err = twai_node_register_event_callbacks(port.node, &callbacks, &port);
+    err = twai_node_register_event_callbacks(port.node, &callbacks, nullptr);
     if (err != ESP_OK) {
       static_cast<void>(twai_node_delete(port.node)); // never enabled
       port.node = nullptr;
@@ -282,7 +312,7 @@ uint8_t TwaiCount() noexcept {
 int32_t TwaiOpen(const CanConfig& config) noexcept {
   TwaiPort& port = TwaiPorts()[config.controller];
   esp_err_t err = ESP_ERR_NOT_ALLOWED; // the controller is owned by another object
-  if (!BitrateKnown(config.bitrate)) {
+  if (!BitrateKnown(config.bitrate) || (config.rx_queue > kMaxRxFrames)) {
     err = ESP_ERR_INVALID_ARG;
   } else if (port.node == nullptr) {
     err = PortAllocate(port, config);

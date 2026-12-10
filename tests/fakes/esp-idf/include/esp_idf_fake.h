@@ -123,6 +123,13 @@ QueueHandle_t xQueueCreate(UBaseType_t length, UBaseType_t item_size);
 BaseType_t xQueueSend(QueueHandle_t queue, const void* item, TickType_t ticks);
 BaseType_t xQueueSendFromISR(QueueHandle_t queue, const void* item, BaseType_t* higher_woken);
 void vQueueDelete(QueueHandle_t queue);
+/* The control block and the storage of a static queue belong to the caller; the fake keeps its own.
+ */
+typedef struct {
+  uint32_t reserved[24];
+} StaticQueue_t;
+QueueHandle_t xQueueCreateStatic(UBaseType_t length, UBaseType_t item_size, uint8_t* storage,
+                                 StaticQueue_t* control);
 
 /* --- hal/i2c_ll.h, esp_clk_tree.h ------------------------------------------------------------- */
 #define I2C_LL_SCL_WAIT_US_VAL_DEFAULT (2000)

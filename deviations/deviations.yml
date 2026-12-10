@@ -23,7 +23,7 @@ deviations:
       dependency). The SPI transaction descriptors (one per device slot, which must outlive a polling_start whose
       polling_end timed out, or a queued one until its result was taken), the SPI DMA buffer pointers, the UART queue
       lengths, the SPI zero buffer and the ADC continuous handle with the port stream its IRAM callbacks feed (one
-      continuous driver per chip; a second open is refused with ESP_ERR_NOT_ALLOWED) are tables of the same kind; the die temperature sensor handle is a table of one (one sensor per chip). On ESP-IDF 6 the TWAI table entry also holds what the SDK's node API lacks and the CAN callbacks (interrupt context) share with the calling tasks: the receive queue, the transmit slots with their free list, the enabled and recovering flags and the two counters; they are read and written with the compiler's atomic builtins or FreeRTOS queues.
+      continuous driver per chip; a second open is refused with ESP_ERR_NOT_ALLOWED) are tables of the same kind; the die temperature sensor handle is a table of one (one sensor per chip). On ESP-IDF 6 the TWAI table entry also holds what the SDK's node API lacks and the CAN callbacks (interrupt context) share with the calling tasks: the control blocks and storage of two static FreeRTOS queues (receive frames, at most 64; the transmit gate), the one transmit frame, the recovering flag and the two counters; the flags and counters are read and written with the compiler's atomic builtins. No heap.
     mitigation: >-
       Each table is reached only through one accessor in an anonymous namespace of its boundary file
       (src/boundary/<component>.cpp) and holds SDK handles (and, for SPI, the transaction descriptors and the DMA

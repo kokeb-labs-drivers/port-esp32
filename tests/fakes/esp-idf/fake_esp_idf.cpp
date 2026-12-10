@@ -920,6 +920,19 @@ QueueHandle_t xQueueCreate(UBaseType_t length, UBaseType_t item_size) {
   q.item_size = item_size;
   return &q;
 }
+QueueHandle_t xQueueCreateStatic(UBaseType_t length, UBaseType_t item_size, uint8_t* storage,
+                                 StaticQueue_t* control) {
+  esp_err_t err = ESP_OK;
+  if (Injected("xQueueCreateStatic", err) || (storage == nullptr) || (control == nullptr)) {
+    return nullptr;
+  }
+  S().rtos_queues.push_back(std::make_unique<fake_queue>());
+  fake_queue& q = *S().rtos_queues.back();
+  q.generic = true;
+  q.length = length;
+  q.item_size = item_size;
+  return &q;
+}
 BaseType_t xQueueSend(QueueHandle_t queue, const void* item, TickType_t) {
   return QueuePush(queue, item, "xQueueSend") ? pdTRUE : pdFALSE;
 }

@@ -69,12 +69,12 @@ in boundary files only). The diagram above shows the v5.5 calls.
 
 | Port call | ESP-IDF 6 |
 | --- | --- |
-| `EnsureReady()` | Creates the receive queue (`rx_queue` frames) and the transmit gate (one token), `twai_new_node_onchip` (pins, bit rate, mode flags, SDK `tx_queue_depth` 1, interrupt level 1, unlimited retransmission), registers the three callbacks, `twai_node_enable` |
+| `EnsureReady()` | Refuses `rx_queue` over 64. Makes the receive queue (`rx_queue` frames) and the transmit gate (one token) as static queues in the controller's table entry, `twai_new_node_onchip` (pins, bit rate, mode flags, SDK `tx_queue_depth` 1, interrupt level 1, unlimited retransmission), registers the three callbacks, `twai_node_enable` |
 | `Send(frame, timeout)` | Refuses at once with `BusError` if the node is bus-off (as v5.5). Takes the transmit gate, waits (`twai_node_transmit_wait_all_done`) until the SDK is done with the frame before, fills the port's one `twai_frame_t`, `twai_node_transmit(node, frame, 0)`, gives the gate back. The whole wait is at most `timeout`; `Timeout` when the frame before is not done |
 | `Receive(frame, timeout)` | Waits at most `timeout` on the port's own receive queue, which the receive callback fills (`twai_node_receive_from_isr`) |
 | `Status()` | `twai_node_get_info`: TEC, REC and bus errors from the SDK; `tx_failed` and `rx_missed` counted by the port's callbacks |
 | `Recover(timeout)` | `twai_node_recover`, then status reads every millisecond until the node is back (at most `timeout`). No restart: the SDK enables the node again by itself |
-| `Release()` | Under the controller lock, as before; then `twai_node_disable` (the SDK refuses it for a node that is bus-off, which is fine), `twai_node_delete`, and the queues are freed |
+| `Release()` | Under the controller lock, as before; then `twai_node_disable` (the SDK refuses it for a node that is bus-off, which is fine), `twai_node_delete`, and the queues are retired |
 
 Differences from v5.5 that a caller can see (the v6 behaviour was read in the ESP-IDF v6.1.1 sources and is exercised
 by `tests/test_can_v6.cpp` over a fake of the node API; none of it has run on hardware):
@@ -93,8 +93,8 @@ by `tests/test_can_v6.cpp` over a fake of the node API; none of it has run on ha
 | Bit timing | The `TWAI_TIMING_CONFIG_*` presets (sample point 68 to 80 %, depending on the rate and the clock) | The SDK computes it from the bit rate with its own default sample point (87.5 % below 500 kbit/s, 80 % from 500, 75 % from 800). The same eight rates are accepted, anything else is `InvalidArgument` |
 | Modes | `TWAI_MODE_NORMAL`, `NO_ACK`, `LISTEN_ONLY` | Normal; `enable_self_test` (no acknowledgement needed); `enable_listen_only` (`twai_node_transmit` returns `ESP_ERR_NOT_SUPPORTED`, `Unsupported`, as v5.5) |
 | CAN FD | Not a feature | A chip with CAN FD (hardware filter) could deliver an FD frame; the port drops it in the callback and does not count it |
-| Memory | The driver's own | Besides the SDK's: the receive queue (`rx_queue` x 16 bytes of FreeRTOS queue) and the gate queue, created at `EnsureReady()` and deleted at `Release()` (FreeRTOS queues; the next change makes them static) |
-| Refused delete | The handle is dropped | If `twai_node_delete` refuses (it cannot after the disable), the node and its queues are kept so the callbacks never meet freed memory; the controller then stays `Busy` until a restart |
+| Memory | The driver's own | No heap: the receive queue (`rx_queue` x 16 bytes, at most 64 frames, so at most 1 KiB), the one-token transmit gate and the one transmit frame live in the port's static table, one entry per controller (`xQueueCreateStatic`). An `rx_queue` over 64 is refused by `EnsureReady()` with `InvalidArgument` (v6 only). `tx_queue` has no cap: it is unused |
+| Refused delete | The handle is dropped | If `twai_node_delete` refuses (it cannot after the disable), the node and its queues are kept so the callbacks never meet a retired queue; the controller then stays `Busy` until a restart |
 | Interrupt | `ESP_INTR_FLAG_LEVEL1` | `intr_priority` 1, the same level. The callbacks are `IRAM_ATTR` (required when `CONFIG_TWAI_ISR_CACHE_SAFE` is set) |
 
 Not verified on hardware: that a frame sent on v6 arrives on a real bus, the bit timing against an analyser, bus-off
