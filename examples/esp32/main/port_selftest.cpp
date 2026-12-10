@@ -1,5 +1,5 @@
 // The port's self test: every contract once on the bare board, with no external chip (clock, busy wait,
-// log, GPIO, PWM, ADC, I2C and SPI buses, CAN in no-ack mode, UART). Example code.
+// log, GPIO, PWM, ADC, I2C and SPI buses, CAN in no-ack mode, UART, one record in NVS). Example code.
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The port-esp32 authors
 #include <array>
@@ -11,9 +11,38 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "kb/port/esp32/port.hpp"
+#include "nvs_flash.h"
 
 namespace {
 namespace esp = kb::port::esp32;
+
+// The write gate of the example: a flash write may stall the core at any time on a bare board, so it is always
+// open. A product's gate answers from its own state (for a drive: shut while the drive is energised).
+struct AlwaysOpenGate {
+  [[nodiscard]] bool IsOpen() const noexcept {
+    return true;
+  }
+};
+
+// One record that survives a reset, kept through the port's BlobStore: a boot counter.
+void NvsRecord(const char* tag) {
+  const esp_err_t init = nvs_flash_init(); // the application's call, not the port's
+  if (init != ESP_OK) {
+    ESP_LOGW(tag, "nvs_flash_init: 0x%x (the board needs an NVS partition)", static_cast<unsigned>(init));
+    return;
+  }
+  static constexpr std::array<esp::NvsBlobEntry, 1> entries{{{1U, 4U}}};
+  static std::array<uint8_t, 4> scratch{};
+  esp::NvsBlobStore store{
+      esp::NvsBlobStoreConfig{.partition = "nvs", .name_space = "selftest", .entries = entries, .scratch = scratch}};
+  std::array<uint8_t, 4> record{};
+  const kb::Result<std::size_t> had = store.Read(1U, record);
+  record[0] = static_cast<uint8_t>((had.IsOk() ? record[0] : 0U) + 1U);
+  const AlwaysOpenGate gate{};
+  const kb::Status s = store.Write(1U, record, kb::iface::WriteGateRef{gate});
+  ESP_LOGI(tag, "NVS record: boot %u (read: %s), write: %s", static_cast<unsigned>(record[0]),
+           kb::ToString(kb::ToStatus(had)), kb::ToString(s));
+}
 
 // --- the port's self test: every contract once, on any board without external chips ---------------
 void SelfTest() {
@@ -88,6 +117,7 @@ void SelfTest() {
   s = can.EnsureReady();
   s = (s == kb::Status::Ok) ? can.Send(f, kb::Milliseconds{10U}) : s;
   ESP_LOGI(tag, "CAN (no-ack mode) send: %s", kb::ToString(s));
+  NvsRecord(tag);
   if (pins::kUartTx >= 0) {
     esp::UartConfig u{};
     u.port = 1U;

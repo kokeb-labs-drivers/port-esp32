@@ -47,12 +47,12 @@ endfunction()
 kb_port_esp32_test(kb_port_esp32_tests
   SOURCES test_error.cpp test_i2c.cpp test_spi.cpp test_uart.cpp test_gpio.cpp test_adc.cpp test_pwm.cpp test_can.cpp
           test_time.cpp test_irq.cpp test_log.cpp test_contracts.cpp test_spi_dma.cpp test_adc_stream.cpp test_dma.cpp
-          test_watchdog.cpp test_system.cpp
+          test_watchdog.cpp test_system.cpp test_nvs_blob_store.cpp
   LIBS kb_port_esp32_full kb::interfaces_host)
 kb_port_esp32_test(kb_port_esp32_minimal_tests SOURCES test_minimal.cpp LIBS kb_port_esp32_minimal)
 
 # Each public header compiles on its own as ISO C++20 with the strict flags.
-set(_headers adc adc_stream can dma error gpio i2c log port pwm spi spi_dma system time uart version watchdog)
+set(_headers adc adc_stream can dma error gpio i2c log nvs_blob_store port pwm spi spi_dma system time uart version watchdog)
 set(_checks "")
 foreach(_h IN LISTS _headers)
   set(_check "${CMAKE_CURRENT_BINARY_DIR}/header_checks/${_h}.cpp")

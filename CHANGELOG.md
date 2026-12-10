@@ -7,6 +7,18 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Added
 
+- `NvsBlobStore` (`nvs_blob_store.hpp`, docs/peripherals/nvs-blob-store.md): records that survive a reset in the
+  ESP-IDF non-volatile storage, as `kb::iface::BlobStore` (kb-core ADR-0042). One NVS blob per key (NVS key `k` and
+  four hex digits) in one namespace of one partition, the record bytes as given; a static table of keys with their
+  capacities and a static read-back buffer, no heap, no exceptions, no wait of its own. `Write` and `Erase` ask the
+  caller's `WriteGate` before the NVS write and again before `nvs_commit`, read the result back, and leave the
+  old record or the new one after a power cut at any instant (NVS's versioned blobs; no second copy of the port's
+  own, and the page says why). Every NVS error code is mapped (`MapNvsErr()`): a missing key is `Empty`, damaged data
+  `CrcMismatch`, no room `Full`, NVS not initialised `NotReady`. `nvs_flash_init()` stays the application's call.
+  Host tests over a fake of NVS that models its blob versions and power cuts: a cut at every flash transition of a
+  write and an erase, the gate asks, size limits, a damaged blob, NVS not initialised, a full partition, every NVS
+  error at every step, and the kb-core `BlobStore` scenario run on this store and on `FakeBlobStore`. The self-test
+  example keeps a boot counter in it. `nvs_flash` is a required component.
 - `Watchdog` (`watchdog.hpp`, docs/peripherals/watchdog-system.md): the ESP-IDF task watchdog as `kb::iface::Watchdog`.
   `Arm()` sets the timeout (panic on a missed kick) and subscribes the calling task, `Kick()` is refused and counted
   before a successful `Arm()` (nothing is called) and from a task the TWDT does not watch; the armed phase and window
@@ -47,6 +59,9 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
   form and the runs folder (`docs/assurance/bench/`).
 
 ### Changed
+
+- The pinned kb-core copy moves from v0.1.0-rc.3 to v0.1.0-rc.4 (the `BlobStore` and `CanController` contracts,
+  ADR-0042).
 
 - The pinned kb-core copy is at kb-core's main at d4d8596 (was 3c42e5f, 31 commits earlier).
 - SPI with DMA: every DMA transaction carries `SPI_TRANS_DMA_BUFFER_ALIGN_MANUAL`, so ESP-IDF refuses instead of

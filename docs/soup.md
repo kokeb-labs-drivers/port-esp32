@@ -4,7 +4,7 @@
 
 | Item | Version | Where | Use | Known anomalies the port handles |
 | --- | --- | --- | --- | --- |
-| ESP-IDF | v5.5 (`release/v5.5`; CI image `espressif/idf:v5.5.6@sha256:bf72fe7a15c22849a9a94147301165a545fb8905d97c176cf748e3e4614cac84`, set in `ci-cmake-matrix.yml`) | The user's ESP-IDF install | Every peripheral driver, FreeRTOS, esp_timer, esp_log, the task watchdog, esp_system, the temperature sensor | See "ESP-IDF anomalies" below |
+| ESP-IDF | v5.5 (`release/v5.5`; CI image `espressif/idf:v5.5.6@sha256:bf72fe7a15c22849a9a94147301165a545fb8905d97c176cf748e3e4614cac84`, set in `ci-cmake-matrix.yml`) | The user's ESP-IDF install | Every peripheral driver, FreeRTOS, esp_timer, esp_log, the task watchdog, esp_system, the temperature sensor, `nvs_flash` (NVS blobs) | See "ESP-IDF anomalies" below |
 | FreeRTOS | ESP-IDF's (SMP) | ESP-IDF | Through `kb::rtos` (mutexes) and the SDK drivers | |
 
 ## ESP-IDF anomalies the port handles
@@ -27,6 +27,7 @@ behaviour.
 | UART | `uart_driver_install` on an installed port returns `ESP_FAIL` and leaves the first driver alone | The port number is claimed by the logic; the queue length is recorded only after a successful install |
 | UART | The ISR drops an event when the event queue is full (logged at verbose level only), error events included; `uart_wait_tx_done` holds the TX mutex for its wait and `uart_tx_chars` waits for it without a limit | A full queue is reported as `kEventsLost`; the queue length is configurable; `WaitTxDone` takes the port's writer lock; the FIFO is written with `uart_tx_chars` (never `uart_write_bytes`, which waits without bound for buffer space) |
 | LEDC | `ledc_set_duty` does not check the duty against the timer's resolution | Per-timer records; a shared timer keeps one frequency; the duty is clamped to 2^bits |
+| NVS | `nvs_commit()` does no flash work in `NVSHandleSimple` (v5.5); a blob write is in flash when `nvs_set_blob` returns. A blob whose data check fails is removed by the read that finds it and reads `ESP_ERR_NVS_NOT_FOUND` afterwards; one whose item header fails is removed when NVS starts | The gate is still asked before the commit (ADR-0042); a first read of such a record is `CrcMismatch`, later ones `Empty` (docs/peripherals/nvs-blob-store.md, "A lost record") |
 | GPIO | `gpio_reset_pin` disables the output and enables the pull-up; `gpio_config` drives the latch's 0 first | Release drives a safe level and leaves the pin an output; the level is written before the direction |
 | GPIO | An ISR service installed with `ESP_INTR_FLAG_IRAM` calls handlers while the flash cache is off | The port installs it without the flag; a service installed by the application takes only IRAM callbacks unless the application states otherwise |
 | ADC | ESP32 line fitting without an eFuse Vref needs `default_vref` | `AdcConfig::default_vref_mv` |
@@ -57,7 +58,7 @@ was taken from and the SHA-256 of every file:
 
 | kb-core | Commit | Parts used |
 | --- | --- | --- |
-| `main` (no release tag yet) | see `third_party/kb-core.lock` | `utils`, `rtos` (FreeRTOS backend on target, none backend on the host), `interfaces`, `dma` (and its host DMA-and-cache model for the conformance tests) |
+| `v0.1.0-rc.4` | see `third_party/kb-core.lock` | `utils`, `rtos` (FreeRTOS backend on target, none backend on the host), `interfaces`, `dma` (and its host DMA-and-cache model for the conformance tests) |
 
 ### The plan
 

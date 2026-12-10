@@ -47,6 +47,7 @@ bare `kb::Status`. `ESP_FAIL` (-1) appears as `0xFFFFFFFF`. On the shared object
 | UART | Error events (overflow, framing, parity, break) | `Overflow` or `BusError` | Detail is the `uart_flags` mask, not an `esp_err_t` |
 | UART | The event queue found full | `Overflow` | `kEventsLost`: ESP-IDF dropped events, errors included |
 | GPIO | ISR service installed by the application, callback not in IRAM | `Unsupported` | Detail `ESP_ERR_NOT_SUPPORTED`; see `InputConfig::foreign_isr_service_ok` |
+| NVS blob store | An NVS error code (0x1101 to 0x1119) | per code, see the table | `MapNvsErr()`: a missing key is `Empty`, damaged data `CrcMismatch`, no room `Full`, NVS not initialised `NotReady`; a step of a write or erase that reports `Empty` or `CrcMismatch` is `Fault` ([NVS blob store](peripherals/nvs-blob-store.md#error-mapping)) |
 | Lock waits | (no SDK call) | `Busy` | Detail is `ESP_ERR_TIMEOUT` |
 | A pin, slot or timer of another object | (no SDK call) | `Busy` | Detail is `ESP_ERR_NOT_ALLOWED` (or `ESP_ERR_NO_MEM` when every slot is taken) |
 | Calls before `EnsureReady()` | (no SDK call) | `NotReady` | Detail is `ESP_ERR_INVALID_STATE` |
