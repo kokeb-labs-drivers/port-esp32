@@ -9,6 +9,8 @@
 #define KB_INTERFACES_HOST_HOST_HPP
 
 #include "kb/interfaces/host/fake_async.hpp"
+#include "kb/interfaces/host/fake_blob_store.hpp"
+#include "kb/interfaces/host/fake_can_controller.hpp"
 #include "kb/interfaces/host/fake_i2c.hpp"
 #include "kb/interfaces/host/fake_pins.hpp"
 #include "kb/interfaces/host/fake_platform.hpp"
