@@ -9,6 +9,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The port-esp32 authors
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -80,7 +81,7 @@ struct RxItem {
 // set late, through the timer task, and is not used. The queues are static (xQueueCreateStatic):
 // their control blocks and storage are here.
 struct TwaiPort {
-  twai_node_handle_t node{nullptr};
+  std::atomic<twai_node_handle_t> node{nullptr}; // read by the callbacks, so atomic
   QueueHandle_t rx{nullptr};   // RxItem queue, config.rx_queue (at most kMaxRxFrames) deep
   QueueHandle_t gate{nullptr}; // one token: whoever holds it may use `frame`
   StaticQueue_t rx_control{};
@@ -106,7 +107,7 @@ IRAM_ATTR std::array<TwaiPort, SOC_TWAI_CONTROLLER_NUM>& TwaiPorts() noexcept {
 [[nodiscard]] [[gnu::always_inline]] inline TwaiPort* PortOf(twai_node_handle_t node) noexcept {
   TwaiPort* found = nullptr;
   for (TwaiPort& port : TwaiPorts()) {
-    if ((found == nullptr) && (__atomic_load_n(&port.node, __ATOMIC_RELAXED) == node)) {
+    if ((found == nullptr) && (port.node.load(std::memory_order_relaxed) == node)) {
       found = &port;
     }
   }
@@ -204,14 +205,14 @@ IRAM_ATTR bool OnStateChange(twai_node_handle_t node, const twai_state_change_ev
 
 // Everything TwaiOpen made after the node. The queues are static: deleting one only retires it.
 void PortFree(TwaiPort& port) noexcept {
-  __atomic_store_n(&port.node, nullptr, __ATOMIC_RELAXED); // first: no callback finds the entry
+  port.node.store(nullptr, std::memory_order_relaxed); // first: no callback finds the entry
   if (port.rx != nullptr) {
     vQueueDelete(port.rx);
   }
   if (port.gate != nullptr) {
     vQueueDelete(port.gate);
   }
-  __atomic_store_n(&port.node, nullptr, __ATOMIC_RELAXED);
+  port.node.store(nullptr, std::memory_order_relaxed);
   port.rx = nullptr;
   port.gate = nullptr;
   FlagPut(port.in_flight, 0U);
@@ -249,12 +250,14 @@ void PortFree(TwaiPort& port) noexcept {
   callbacks.on_tx_done = OnTxDone;
   callbacks.on_rx_done = OnRxDone;
   callbacks.on_state_change = OnStateChange;
-  esp_err_t err = twai_new_node_onchip(&node, &port.node);
+  twai_node_handle_t created = nullptr;
+  esp_err_t err = twai_new_node_onchip(&node, &created);
   if (err == ESP_OK) {
-    err = twai_node_register_event_callbacks(port.node, &callbacks, nullptr);
+    err = twai_node_register_event_callbacks(created, &callbacks, nullptr);
     if (err != ESP_OK) {
-      static_cast<void>(twai_node_delete(port.node)); // never enabled
-      port.node = nullptr;
+      static_cast<void>(twai_node_delete(created)); // never enabled
+    } else {
+      port.node.store(created, std::memory_order_relaxed);
     }
   }
   return err;
@@ -328,15 +331,16 @@ int32_t TwaiOpen(const CanConfig& config) noexcept {
   esp_err_t err = ESP_ERR_NOT_ALLOWED; // the controller is owned by another object
   if (config.rx_queue > kMaxRxFrames) {
     err = ESP_ERR_INVALID_ARG;
-  } else if (port.node == nullptr) {
+  } else if (port.node.load(std::memory_order_relaxed) == nullptr) {
     err = PortAllocate(port, config);
     if (err == ESP_OK) {
       err = NodeCreate(port, config);
     }
     if (err == ESP_OK) {
-      err = twai_node_enable(port.node);
+      err = twai_node_enable(port.node.load(std::memory_order_relaxed));
       if (err != ESP_OK) {
-        static_cast<void>(twai_node_delete(port.node)); // never enabled: the SDK allows it
+        static_cast<void>(twai_node_delete(
+            port.node.load(std::memory_order_relaxed))); // never enabled: the SDK allows it
       }
     }
     if (err != ESP_OK) {
@@ -351,12 +355,12 @@ int32_t TwaiOpen(const CanConfig& config) noexcept {
 int32_t TwaiClose(uint8_t controller) noexcept {
   TwaiPort& port = TwaiPorts()[controller];
   esp_err_t err = ESP_OK;
-  if (port.node != nullptr) {
+  if (port.node.load(std::memory_order_relaxed) != nullptr) {
     // The SDK refuses to disable a bus-off node (it reports ESP_ERR_INVALID_STATE) but deletes it
     // all the same, so the result is not needed. After either call no callback runs.
-    static_cast<void>(twai_node_disable(port.node));
+    static_cast<void>(twai_node_disable(port.node.load(std::memory_order_relaxed)));
     FlagPut(port.recovering, 0U);
-    err = twai_node_delete(port.node);
+    err = twai_node_delete(port.node.load(std::memory_order_relaxed));
     if (err == ESP_OK) {
       PortFree(port); // the SDK no longer calls back: the queues may go
     }
@@ -381,7 +385,8 @@ int32_t TwaiClose(uint8_t controller) noexcept {
   FlagPut(port.in_flight, 1U);
   // Timeout 0: the SDK is idle, so the frame goes straight to the hardware and never waits for
   // queue space (a wait here could block for ever).
-  const esp_err_t err = twai_node_transmit(port.node, &port.frame, 0);
+  const esp_err_t err =
+      twai_node_transmit(port.node.load(std::memory_order_relaxed), &port.frame, 0);
   if (err != ESP_OK) {
     FlagPut(port.in_flight, 0U);
     const uint8_t token = 0U;
@@ -403,7 +408,7 @@ int32_t TwaiSend(uint8_t controller, const kb::iface::CanFrame& frame,
                  uint32_t timeout_ms) noexcept {
   TwaiPort& port = TwaiPorts()[controller];
   twai_node_status_t status{};
-  esp_err_t err = twai_node_get_info(port.node, &status, nullptr);
+  esp_err_t err = twai_node_get_info(port.node.load(std::memory_order_relaxed), &status, nullptr);
   // A bus-off node refuses at once, as the v5 driver did.
   if ((err == ESP_OK) && (status.state == TWAI_ERROR_BUS_OFF)) {
     err = ESP_ERR_INVALID_STATE;
@@ -413,7 +418,8 @@ int32_t TwaiSend(uint8_t controller, const kb::iface::CanFrame& frame,
       (err == ESP_OK) && (xQueueReceive(port.gate, &token, TicksCeil(timeout_ms)) == pdTRUE);
   if ((err == ESP_OK) && !taken) {
     // A bus-off while waiting keeps the turn until the recovery: say so, not Timeout.
-    static_cast<void>(twai_node_get_info(port.node, &status, nullptr));
+    static_cast<void>(
+        twai_node_get_info(port.node.load(std::memory_order_relaxed), &status, nullptr));
     err = (status.state == TWAI_ERROR_BUS_OFF) ? ESP_ERR_INVALID_STATE : ESP_ERR_TIMEOUT;
   }
   if (taken) {
@@ -441,7 +447,8 @@ int32_t TwaiStatus(uint8_t controller, CanStatus& status) noexcept {
   const TwaiPort& port = TwaiPorts()[controller];
   twai_node_status_t info{};
   twai_node_record_t record{};
-  const esp_err_t err = twai_node_get_info(port.node, &info, &record);
+  const esp_err_t err =
+      twai_node_get_info(port.node.load(std::memory_order_relaxed), &info, &record);
   if (err == ESP_OK) {
     status.state = StateOf(port, info.state);
     status.tx_error_counter = info.tx_error_count;
@@ -456,7 +463,7 @@ int32_t TwaiStatus(uint8_t controller, CanStatus& status) noexcept {
 int32_t TwaiRecover(uint8_t controller) noexcept {
   TwaiPort& port = TwaiPorts()[controller];
   FlagPut(port.recovering, 1U); // before the call: the callback may clear it at once
-  const esp_err_t err = twai_node_recover(port.node);
+  const esp_err_t err = twai_node_recover(port.node.load(std::memory_order_relaxed));
   if (err != ESP_OK) {
     FlagPut(port.recovering, 0U);
   }
