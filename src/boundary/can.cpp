@@ -121,14 +121,6 @@ IRAM_ATTR std::array<TwaiPort, SOC_TWAI_CONTROLLER_NUM>& TwaiPorts() noexcept {
   static_cast<void>(__atomic_fetch_add(&value, 1U, __ATOMIC_RELAXED));
 }
 
-// The bit rates of the port, as before; the SDK derives the timing itself (sample point of its own
-// default for the rate: docs/peripherals/can.md).
-[[nodiscard]] bool BitrateKnown(uint32_t bitrate) noexcept {
-  return (bitrate == 25000U) || (bitrate == 50000U) || (bitrate == 100000U) ||
-         (bitrate == 125000U) || (bitrate == 250000U) || (bitrate == 500000U) ||
-         (bitrate == 800000U) || (bitrate == 1000000U);
-}
-
 // The SDK has no stopped state: a node that is not enabled reports bus-off, and the port enables
 // the node at open and disables it only at close.
 [[nodiscard]] CanState StateOf(const TwaiPort& port, twai_error_state_t state) noexcept {
@@ -312,7 +304,7 @@ uint8_t TwaiCount() noexcept {
 int32_t TwaiOpen(const CanConfig& config) noexcept {
   TwaiPort& port = TwaiPorts()[config.controller];
   esp_err_t err = ESP_ERR_NOT_ALLOWED; // the controller is owned by another object
-  if (!BitrateKnown(config.bitrate) || (config.rx_queue > kMaxRxFrames)) {
+  if (config.rx_queue > kMaxRxFrames) {
     err = ESP_ERR_INVALID_ARG;
   } else if (port.node == nullptr) {
     err = PortAllocate(port, config);
