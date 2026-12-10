@@ -32,7 +32,11 @@ add_custom_target(kb_port_esp32_scan)
 kb_port_esp32_under_test(kb_port_esp32_minimal ${KB_PORT_ESP32_NO_CAN_SOURCE} ${KB_PORT_ESP32_NO_TSENS_SOURCE}
   DEFINES KB_FAKE_NO_TWAI KB_FAKE_NO_TSENS KB_FAKE_NO_IDLE_CHECK KB_FAKE_LINE_FITTING KB_FAKE_IDF_V6 KB_FAKE_TICK_100)
 
-add_dependencies(kb_port_esp32_scan kb_port_esp32_full kb_port_esp32_minimal)
+# The same port over the ESP-IDF 6 fake (esp_twai node API, no esp_dma_utils.h): the v6 branches of the boundary files.
+kb_port_esp32_under_test(kb_port_esp32_full_v6 ${KB_PORT_ESP32_CAN_SOURCE} ${KB_PORT_ESP32_TSENS_SOURCE}
+  DEFINES KB_FAKE_ADC_IRAM_SAFE KB_FAKE_IDF_V6)
+
+add_dependencies(kb_port_esp32_scan kb_port_esp32_full kb_port_esp32_minimal kb_port_esp32_full_v6)
 
 function(kb_port_esp32_test name)
   cmake_parse_arguments(PARSE_ARGV 1 ARG "" "" "SOURCES;LIBS")
@@ -50,6 +54,9 @@ kb_port_esp32_test(kb_port_esp32_tests
           test_watchdog.cpp test_system.cpp test_nvs_blob_store.cpp
   LIBS kb_port_esp32_full kb::interfaces_host)
 kb_port_esp32_test(kb_port_esp32_minimal_tests SOURCES test_minimal.cpp LIBS kb_port_esp32_minimal)
+# What differs on ESP-IDF 6: the CAN boundary over the node API, and the DMA memory rule.
+kb_port_esp32_test(kb_port_esp32_v6_tests SOURCES test_can_v6.cpp test_dma_v6.cpp test_dma.cpp
+  LIBS kb_port_esp32_full_v6 kb::interfaces_host)
 
 # Each public header compiles on its own as ISO C++20 with the strict flags.
 set(_headers adc adc_stream can dma error gpio i2c log nvs_blob_store port pwm spi spi_dma system time uart version watchdog)

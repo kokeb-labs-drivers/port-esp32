@@ -1,7 +1,9 @@
 ---
 # The ESP32 examples and the DMA bench apps built in the ESP-IDF v5.5 container: port_selftest (the port and
 # kb-core) for every ESP32 target, kb-core's smoke apps (kb_utils_smoke, kb_rtos_smoke) for ESP32-C3 and ESP32-C6,
-# the bench apps (tests/target/dma) for the bench chips. Calls kokeb-labs/ci-tools ru-cmake-matrix.
+# the bench apps (tests/target/dma) for the bench chips; and port_selftest for ESP32-C6 and ESP32-S3 in the
+# ESP-IDF v6.1 container (the port supports both; v5.5 stays the pinned, bench-verified one). Calls
+# kokeb-labs/ci-tools ru-cmake-matrix.
 name: ESP32 examples
 
 on:
@@ -70,3 +72,22 @@ jobs:
           "cmake_args": "-DIDF_TARGET=esp32c6 -DAPP_TYPE=dma_adc_bench -DAPP_SOURCE_FILE=dma_adc_bench.cpp"},
          {"name": "adc-esp32s3", "toolchain": "esp-idf:esp32s3",
           "cmake_args": "-DIDF_TARGET=esp32s3 -DAPP_TYPE=dma_adc_bench -DAPP_SOURCE_FILE=dma_adc_bench.cpp"}]
+
+  targets-idf6:
+    name: examples on ESP-IDF 6
+    uses: kokeb-labs/ci-tools/.github/workflows/ru-cmake-matrix.yml@dc7332736ae931501f30513c33d0c51e9c693a80 # v1
+    permissions:
+      contents: read
+    with:
+      # ESP-IDF 6.1.1 (the CAN boundary over the esp_twai node API, the DMA memory rule without esp_dma_utils.h):
+      # one chip of each architecture, so the cost stays at two builds. Pinned by digest like the v5.5 image.
+      esp_idf_image: "espressif/idf:v6.1.1@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91"
+      submodules: "false"
+      source_dir: examples/esp32
+      build_type: Release
+      max_parallel: "2"
+      matrix: >-
+        [{"name": "esp32c6-idf6", "toolchain": "esp-idf:esp32c6",
+          "cmake_args": "-DIDF_TARGET=esp32c6 -DAPP_TYPE=port_selftest -DAPP_SOURCE_FILE=port_selftest.cpp"},
+         {"name": "esp32s3-idf6", "toolchain": "esp-idf:esp32s3",
+          "cmake_args": "-DIDF_TARGET=esp32s3 -DAPP_TYPE=port_selftest -DAPP_SOURCE_FILE=port_selftest.cpp"}]

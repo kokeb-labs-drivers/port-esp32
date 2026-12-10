@@ -8,7 +8,8 @@
  * idle task checks in sdkconfig), KB_FAKE_NO_TSENS (a chip without the die temperature sensor),
  * KB_FAKE_LINE_FITTING (the ESP32 calibration scheme instead of curve fitting, with
  * CONFIG_IDF_TARGET_ESP32), KB_FAKE_IDF_V6 (ESP-IDF 6.0: a failed I2C transfer returns
- * ESP_ERR_INVALID_RESPONSE), KB_FAKE_TICK_100 (a 100 Hz RTOS tick, ESP-IDF's default),
+ * ESP_ERR_INVALID_RESPONSE; the TWAI node API of esp_twai.h in place of driver/twai.h; no
+ * esp_dma_utils.h), KB_FAKE_TICK_100 (a 100 Hz RTOS tick, ESP-IDF's default),
  * KB_FAKE_ADC_IRAM_SAFE (CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE). The line-fitting variant also has
  * the ESP32's 2-byte continuous-mode results (type 1).
  *
@@ -117,6 +118,11 @@ void vPortClearInterruptMaskFromISR(UBaseType_t prev_level);
 typedef struct fake_queue* QueueHandle_t;
 BaseType_t xQueueReceive(QueueHandle_t queue, void* item, TickType_t ticks);
 UBaseType_t uxQueueMessagesWaiting(QueueHandle_t queue);
+/* freertos/queue.h: queues of the port itself (the UART event queue above is the SDK's). */
+QueueHandle_t xQueueCreate(UBaseType_t length, UBaseType_t item_size);
+BaseType_t xQueueSend(QueueHandle_t queue, const void* item, TickType_t ticks);
+BaseType_t xQueueSendFromISR(QueueHandle_t queue, const void* item, BaseType_t* higher_woken);
+void vQueueDelete(QueueHandle_t queue);
 
 /* --- hal/i2c_ll.h, esp_clk_tree.h ------------------------------------------------------------- */
 #define I2C_LL_SCL_WAIT_US_VAL_DEFAULT (2000)
@@ -141,12 +147,14 @@ void vTaskDelay(TickType_t ticks);
 /* esp_memory_utils.h (fake::DmaCapable, fake::InternalAll decide the answers). */
 bool esp_ptr_dma_capable(const void* p);
 bool esp_ptr_internal(const void* p);
-/* esp_dma_utils.h */
+/* esp_dma_utils.h: ESP-IDF 6 removed it (the fake then has no declaration either). */
+#ifndef KB_FAKE_IDF_V6
 typedef struct {
   int extra_heap_caps;
   size_t dma_alignment_bytes;
 } esp_dma_mem_info_t;
 bool esp_dma_is_buffer_alignment_satisfied(const void* ptr, size_t size, esp_dma_mem_info_t info);
+#endif
 /* esp_cache.h */
 #define ESP_CACHE_MSYNC_FLAG_DIR_C2M (1 << 2)
 #define ESP_CACHE_MSYNC_FLAG_DIR_M2C (1 << 3)
@@ -440,6 +448,7 @@ esp_err_t adc_cali_delete_scheme_line_fitting(adc_cali_handle_t handle);
 esp_err_t adc_cali_raw_to_voltage(adc_cali_handle_t handle, int raw, int* voltage);
 
 /* --- twai ------------------------------------------------------------------------------------- */
+#ifndef KB_FAKE_IDF_V6
 typedef struct twai_obj_t* twai_handle_t;
 typedef enum { TWAI_MODE_NORMAL = 0, TWAI_MODE_NO_ACK = 1, TWAI_MODE_LISTEN_ONLY = 2 } twai_mode_t;
 typedef enum {
@@ -530,6 +539,105 @@ esp_err_t twai_transmit_v2(twai_handle_t handle, const twai_message_t* message, 
 esp_err_t twai_receive_v2(twai_handle_t handle, twai_message_t* message, TickType_t ticks);
 esp_err_t twai_get_status_info_v2(twai_handle_t handle, twai_status_info_t* info);
 esp_err_t twai_initiate_recovery_v2(twai_handle_t handle);
+#else
+/* ESP-IDF 6: esp_twai.h, esp_twai_onchip.h (the fake flattens the SDK's anonymous structs). */
+typedef struct twai_node_base* twai_node_handle_t;
+typedef enum {
+  TWAI_ERROR_ACTIVE,
+  TWAI_ERROR_WARNING,
+  TWAI_ERROR_PASSIVE,
+  TWAI_ERROR_BUS_OFF
+} twai_error_state_t;
+typedef int twai_clock_source_t;
+typedef struct {
+  uint32_t bitrate;
+  uint16_t sp_permill;
+  uint16_t ssp_permill;
+} twai_timing_basic_config_t;
+typedef struct {
+  uint32_t id;
+  uint16_t dlc;
+  uint32_t ide : 1;
+  uint32_t rtr : 1;
+  uint32_t fdf : 1;
+  uint32_t brs : 1;
+  uint32_t esi : 1;
+  uint64_t timestamp;
+} twai_frame_header_t;
+typedef struct {
+  twai_frame_header_t header;
+  uint8_t* buffer;
+  size_t buffer_len;
+  uint8_t tx_queue_priority;
+} twai_frame_t;
+typedef struct {
+  twai_error_state_t state;
+  uint16_t tx_error_count;
+  uint16_t rx_error_count;
+  uint32_t tx_queue_remaining;
+} twai_node_status_t;
+typedef struct {
+  uint32_t bus_err_num;
+} twai_node_record_t;
+typedef struct {
+  bool is_tx_success;
+  const twai_frame_t* done_tx_frame;
+} twai_tx_done_event_data_t;
+typedef struct {
+  int unused;
+} twai_rx_done_event_data_t;
+typedef struct {
+  twai_error_state_t old_sta;
+  twai_error_state_t new_sta;
+} twai_state_change_event_data_t;
+typedef struct {
+  uint32_t val;
+} twai_error_event_data_t;
+typedef struct {
+  bool (*on_tx_done)(twai_node_handle_t handle, const twai_tx_done_event_data_t* edata,
+                     void* user_ctx);
+  bool (*on_rx_done)(twai_node_handle_t handle, const twai_rx_done_event_data_t* edata,
+                     void* user_ctx);
+  bool (*on_state_change)(twai_node_handle_t handle, const twai_state_change_event_data_t* edata,
+                          void* user_ctx);
+  bool (*on_error)(twai_node_handle_t handle, const twai_error_event_data_t* edata, void* user_ctx);
+} twai_event_callbacks_t;
+typedef struct {
+  struct {
+    gpio_num_t tx;
+    gpio_num_t rx;
+    gpio_num_t quanta_clk_out;
+    gpio_num_t bus_off_indicator;
+  } io_cfg;
+  twai_clock_source_t clk_src;
+  twai_timing_basic_config_t bit_timing;
+  twai_timing_basic_config_t data_timing;
+  uint32_t timestamp_resolution_hz;
+  int8_t fail_retry_cnt;
+  uint32_t tx_queue_depth;
+  int intr_priority;
+  struct {
+    uint32_t enable_self_test : 1;
+    uint32_t enable_loopback : 1;
+    uint32_t enable_listen_only : 1;
+    uint32_t no_receive_rtr : 1;
+    uint32_t sleep_allow_pd : 1;
+    uint32_t enable_scheduled_tx : 1;
+  } flags;
+} twai_onchip_node_config_t;
+esp_err_t twai_new_node_onchip(const twai_onchip_node_config_t* node_config,
+                               twai_node_handle_t* node_ret);
+esp_err_t twai_node_enable(twai_node_handle_t node);
+esp_err_t twai_node_disable(twai_node_handle_t node);
+esp_err_t twai_node_recover(twai_node_handle_t node);
+esp_err_t twai_node_delete(twai_node_handle_t node);
+esp_err_t twai_node_register_event_callbacks(twai_node_handle_t node,
+                                             const twai_event_callbacks_t* cbs, void* user_data);
+esp_err_t twai_node_get_info(twai_node_handle_t node, twai_node_status_t* status_ret,
+                             twai_node_record_t* statistics_ret);
+esp_err_t twai_node_transmit(twai_node_handle_t node, const twai_frame_t* frame, int timeout_ms);
+esp_err_t twai_node_receive_from_isr(twai_node_handle_t node, twai_frame_t* rx_frame);
+#endif
 
 /* --- esp_adc/adc_continuous.h ----------------------------------------------------------------- */
 typedef enum { ADC_CONV_SINGLE_UNIT_1 = 1, ADC_CONV_SINGLE_UNIT_2 = 2 } adc_digi_convert_mode_t;

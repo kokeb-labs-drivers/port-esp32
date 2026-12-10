@@ -11,7 +11,7 @@ conformance, and what was verified on hardware. The vocabulary (`kb::dma::Buffer
 | Zero-copy SPI of a typed buffer | `SpiDmaChannel<Region>` | a `kb::dma::Lease` of a board `kb::dma::Buffer` |
 | Continuous ADC | `AdcStream<Frame, Frames>` (`AdcStreamDefault`) | ESP-IDF `adc_continuous`, copied into a `kb::dma::Stream` |
 
-The port never allocates a GDMA channel itself: the GDMA API is private in ESP-IDF v5.5. It uses the drivers that own
+The port never allocates a GDMA channel itself: the GDMA API is private in ESP-IDF v5.5 and v6. It uses the drivers that own
 their channels, `spi_master` (`SPI_DMA_CH_AUTO`) and `adc_continuous`; each takes one channel pair at its start.
 
 ## Regions
@@ -195,3 +195,16 @@ Nothing of the DMA paths of this port has run on a board yet. The bench kit is r
 (built in CI for the ESP32-C6, ESP32-S3 and ESP32) and the procedure, wiring and evidence form in
 [the bench folder](assurance/bench/README.md). Filled forms go to `docs/assurance/bench/runs/`; this section will list
 each item with its run once one exists.
+
+## ESP-IDF 6
+
+ESP-IDF v6 removed the public `esp_dma_utils.h`: `esp_dma_mem_info_t` and `esp_dma_is_buffer_alignment_satisfied` are
+gone (the DMA drivers moved to the `esp_driver_dma` component and keep only private helpers). The port's own check,
+`DmaMemoryUsable` (used by `SpiBus` for the staging buffer), therefore has two bodies in `src/boundary/dma.cpp`, chosen
+by `ESP_IDF_VERSION`. On v6 it applies v5.5's rule from the calls that remain: the first and the last byte are
+DMA-capable internal RAM (`esp_ptr_dma_capable`, as v5.5's `s_buf_in_region` for internal RAM), and the start and the
+length are whole multiples of the least common multiple of 4 (the DMA descriptor word) and the cache line of
+DMA-capable internal RAM (`esp_cache_get_alignment`, a private header the boundary already used, as `SpiDmaRxUnit` does;
+a chip without a cache counts as 1). Differences from v5.5's function: none known for internal RAM; PSRAM is refused on
+both (a DMA-capable address is asked for), as it was. `esp_cache_msync` is unchanged. Host tests:
+`tests/test_dma_v6.cpp` and `test_dma.cpp` over the ESP-IDF 6 fake. Not run on hardware.

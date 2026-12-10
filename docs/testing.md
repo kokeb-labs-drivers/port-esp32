@@ -11,7 +11,9 @@ model of each peripheral (pin levels, I2C devices that ACK, NACK or stretch, a U
 when full, TWAI state and recovery, LEDC clock limits per timer) and re-enter the port from inside an SDK call
 (`fake::Hook`) to prove each lock.
 
-The fakes model ESP-IDF v5.5's behaviour as read in its sources, not its headers, so a test fails where the port
+The fakes model ESP-IDF v5.5's behaviour as read in its sources, not its headers (and, with `KB_FAKE_IDF_V6`, the
+ESP-IDF 6 differences the boundary files branch on: the TWAI node API, no `esp_dma_utils.h`; `kb_port_esp32_v6_tests`
+runs `test_can_v6.cpp`, `test_dma_v6.cpp` and `test_dma.cpp` over that fake), so a test fails where the port
 would fail on silicon: a failed I2C transfer returns `ESP_ERR_INVALID_STATE` whether it was a NACK or a stretch
 (`ESP_ERR_INVALID_RESPONSE` in the v6 variant); `spi_device_polling_start` refuses any wait but `portMAX_DELAY`,
 takes the SDK bus lock and counts a call that would wait for it for ever; `polling_end` keeps a slow transaction
@@ -53,7 +55,7 @@ pinned), joined by one gate
 | `ci-misra.yml` | `ru-misra` | MISRA C++:2023 and the KB-CPP20 profile, host and Cortex-M traced builds, the boundary files' records |
 | `ci-cpp-lint.yml` | `ru-cpp-lint` | clang-format 20 and clang-tidy 20 |
 | `ci-cross-build.yml` | `ru-cross-build` | The platform-free logic for Cortex-M0+, M4F and M7F |
-| `ci-cmake-matrix.yml` | `ru-cmake-matrix` | In the ESP-IDF v5.5 container: `port_selftest` for every ESP32 target |
+| `ci-cmake-matrix.yml` | `ru-cmake-matrix` | In the ESP-IDF v5.5 container: `port_selftest` for every ESP32 target. In the ESP-IDF v6.1 container: `port_selftest` for ESP32-C6 and ESP32-S3 |
 | `ci-layering.yml` | `ru-layering` | SDK headers only in boundary files, the poison build of the platform-free code |
 | `ci-docs.yml` | `ru-mkdocs-publish` | The strict site build and its checks |
 | `ci-handbook.yml` | `ru-handbook-check` | The handbook's rules for a library at level high |

@@ -7,6 +7,16 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Added
 
+- ESP-IDF v6.1 support next to the pinned v5.5 (builds for ESP32-C6 and ESP32-S3 on v5.5.6 and v6.1.1). Two boundary
+  files branch on `ESP_IDF_VERSION` (v6 removed what they called): `src/boundary/dma.cpp` (`esp_dma_utils.h` is gone;
+  the DMA memory rule is rebuilt from `esp_ptr_dma_capable` and `esp_cache_get_alignment`) and `src/boundary/can.cpp`
+  (`driver/twai.h` is an `#error`; the CAN boundary uses the `esp_twai` node API, with a receive queue, transmit slots,
+  counters and the stopped and recovering states kept by the port). `CanController` and the platform-free logic do not
+  change; every semantic difference is in docs/peripherals/can.md ("ESP-IDF 6") and docs/dma.md. `esp_driver_twai`
+  joins the component's requirements. Host tests over an ESP-IDF 6 fake (`KB_FAKE_IDF_V6`: the node API, no
+  `esp_dma_utils.h`): `kb_port_esp32_v6_tests`. CI builds `port_selftest` for ESP32-C6 and ESP32-S3 in the
+  `espressif/idf:v6.1.1` container (`targets-idf6`). Nothing of the v6 path has run on hardware.
+
 - `NvsBlobStore` (`nvs_blob_store.hpp`, docs/peripherals/nvs-blob-store.md): records that survive a reset in the
   ESP-IDF non-volatile storage, as `kb::iface::BlobStore` (kb-core ADR-0042). One NVS blob per key (NVS key `k` and
   four hex digits) and one marker entry per written key (`m` and the same digits, a u8) in one namespace of one

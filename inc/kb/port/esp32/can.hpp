@@ -1,7 +1,8 @@
 /**
  * @file can.hpp
- * @brief `kb::port::esp32::CanController`: one TWAI controller (ESP-IDF v5.5 `twai` driver,
- * handle API `twai_*_v2`), which satisfies `kb::iface::CanBus`. Classic CAN 2.0A/B frames.
+ * @brief `kb::port::esp32::CanController`: one TWAI controller (ESP-IDF v5.5 `twai` driver, handle
+ * API `twai_*_v2`; ESP-IDF v6 `esp_twai` node API, docs/peripherals/can.md "ESP-IDF 6" for the
+ * differences), which satisfies `kb::iface::CanBus`. Classic CAN 2.0A/B frames.
  *
  * Send() waits at most its timeout for a slot in the SDK transmit queue; Receive() waits at most
  * its timeout for a frame in the receive queue (every timeout capped at kMaxTimeout). The SDK
