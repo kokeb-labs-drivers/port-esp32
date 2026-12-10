@@ -50,7 +50,7 @@ KB_TEST(
     KB_REQUIRE(can.EnsureReady() == Status::Ok);
     KB_CHECK_EQ(can.EnsureReady(), Status::Ok);
     KB_CHECK_EQ(fake::TwaiBitrate(), rates[i]);
-    KB_CHECK_EQ(fake::TwaiDepth(), 5U);
+    KB_CHECK_EQ(fake::TwaiDepth(), 1U); // the SDK never holds more than one frame (Send)
     KB_CHECK_EQ(fake::TwaiSelfTest(), i == 0U);
     KB_CHECK_EQ(fake::TwaiListenOnly(), i == 1U);
   }
@@ -76,7 +76,7 @@ KB_TEST("can v6: a second owner and every setup failure leave nothing behind") {
     KB_CHECK_EQ(fake::TwaiNodesAlive(), 0);
   };
   fails("xQueueCreate", ESP_ERR_NO_MEM, Status::Fault);
-  fails("heap_caps_aligned_alloc", ESP_ERR_NO_MEM, Status::Fault);
+  fails("xQueueSend", ESP_ERR_NO_MEM, Status::Fault); // the gate token
   fails("twai_new_node_onchip", ESP_ERR_NO_MEM, Status::Fault);
   fails("twai_node_register_event_callbacks", ESP_ERR_INVALID_STATE, Status::NotReady);
   fails("twai_node_enable", ESP_ERR_INVALID_STATE, Status::NotReady);
@@ -107,6 +107,8 @@ KB_TEST(
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::NotReady);
   KB_REQUIRE(can.EnsureReady() == Status::Ok);
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{5U}), Status::Ok);
+  KB_CHECK_EQ(fake::TwaiInFlight(), 1U);
+  fake::TwaiFinishTx(true);
   CanFrame remote = Frame(0x123U, 4U);
   remote.remote = true;
   KB_CHECK_EQ(can.Send(remote, kb::Milliseconds{5U}), Status::Ok);
@@ -119,38 +121,51 @@ KB_TEST(
   KB_CHECK(fake::TwaiSent()[1].remote && !fake::TwaiSent()[1].extended);
   KB_CHECK_EQ(fake::TwaiSent()[1].dlc, 4U);
   KB_CHECK_EQ(fake::TwaiSent()[1].buffer_len, 0U); // a remote frame carries no data
-  KB_CHECK_EQ(fake::TwaiInFlight(), 2U);
+  KB_CHECK_EQ(fake::TwaiInFlight(), 1U);
   f.dlc = 9U;
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::InvalidArgument);
   KB_CHECK_EQ(fake::Calls("twai_node_transmit"), 2U);
 }
 
-KB_TEST(
-    "can v6: the transmit slots are the queue depth; a slot comes back when the frame is done") {
+KB_TEST("can v6: Send hands over one frame at a time and waits until the SDK is done with it") {
   Fresh();
-  esp::CanController can{Config()}; // tx_queue 2
+  esp::CanController can{Config()}; // tx_queue 2: the SDK is still given one frame, never two
   KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(fake::TwaiDepth(), 1U);
   const CanFrame f = Frame(1U, 1U);
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok);
+  KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Timeout); // the first is not done
+  KB_CHECK_EQ(fake::Calls("twai_node_transmit"), 1U);
+  KB_CHECK_EQ(fake::TwaiInFlight(), 1U); // nothing waits in the SDK
+  fake::TwaiFinishTx(false);             // a failed frame is done too, and counted
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok);
-  KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Timeout); // none free
-  KB_CHECK_EQ(fake::Calls("twai_node_transmit"), 2U);
-  fake::TwaiFinishTx(true);
-  KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok);
-  fake::TwaiFinishTx(false); // a failed frame frees its slot too and is counted
-  fake::TwaiFinishTx(true);
   fake::TwaiFinishTx(true);
   KB_CHECK_EQ(fake::TwaiInFlight(), 0U);
   const kb::Result<esp::CanStatus> s = can.Status();
   KB_REQUIRE(s.IsOk());
   KB_CHECK_EQ(s.Value().tx_failed, 1U);
-  for (uint32_t i = 0U; i < 6U; ++i) { // the slots are reused for ever
+  for (uint32_t i = 0U; i < 6U; ++i) { // and the one frame of storage is reused for ever
     KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok);
     fake::TwaiFinishTx(true);
   }
+  KB_CHECK_EQ(fake::TwaiSent().size(), 8U);
 }
 
-KB_TEST("can v6: a refused transmit gives its slot back") {
+KB_TEST("can v6: a frame is not rewritten while the SDK still reads it") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  const CanFrame first = Frame(0x100U, 4U);
+  KB_CHECK_EQ(can.Send(first, kb::Milliseconds{1U}), Status::Ok);
+  CanFrame second = Frame(0x200U, 2U);
+  second.data[0] = 0xEEU;
+  KB_CHECK_EQ(can.Send(second, kb::Milliseconds{1U}), Status::Timeout);
+  KB_REQUIRE(fake::TwaiWire().size() == 1U);
+  KB_CHECK_EQ(fake::TwaiWire()[0].id, 0x100U); // the second never reached the storage
+  KB_CHECK_EQ(fake::TwaiWire()[0].data[0], 0x10U);
+}
+
+KB_TEST("can v6: a refused call gives the turn back") {
   Fresh();
   esp::CanController can{Config()};
   KB_REQUIRE(can.EnsureReady() == Status::Ok);
@@ -160,9 +175,12 @@ KB_TEST("can v6: a refused transmit gives its slot back") {
     KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::InvalidArgument);
   }
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok);
-  KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok);
+  fake::TwaiFinishTx(true);
   fake::Fail("twai_node_get_info", ESP_ERR_INVALID_ARG);
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::InvalidArgument);
+  fake::Fail("twai_node_transmit_wait_all_done", ESP_ERR_INVALID_ARG);
+  KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::InvalidArgument);
+  KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok); // the turn came back each time
 }
 
 KB_TEST("can v6: a listen-only node refuses to send") {
@@ -209,6 +227,7 @@ KB_TEST("can v6: Status maps the SDK's error state and the port's own stopped an
   esp::CanController can{Config()};
   KB_CHECK(FailedWith(can.Status(), Status::NotReady, ESP_ERR_INVALID_STATE));
   KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  fake::TwaiErrors(7U, 3U, 1U);
   const kb::Result<esp::CanStatus> s = can.Status();
   KB_REQUIRE(s.IsOk());
   KB_CHECK(s.Value().state == esp::CanState::Running);
@@ -223,12 +242,11 @@ KB_TEST("can v6: Status maps the SDK's error state and the port's own stopped an
   KB_CHECK(FailedWith(can.Status(), Status::InvalidArgument, ESP_ERR_INVALID_ARG));
 }
 
-KB_TEST("can v6: a bus-off node refuses Send at once, even with every slot held") {
+KB_TEST("can v6: a bus-off node refuses Send at once, even with a frame still held") {
   Fresh();
   esp::CanController can{Config()};
   KB_REQUIRE(can.EnsureReady() == Status::Ok);
   const CanFrame f = Frame(1U, 1U);
-  KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok);
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok);
   fake::TwaiNodeState(TWAI_ERROR_BUS_OFF);
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::BusError); // not Timeout
@@ -270,6 +288,59 @@ KB_TEST("can v6: Recover is bounded, and reports SDK failures") {
   KB_CHECK(can.Status().Value().state == esp::CanState::BusOff); // not recovering after a refusal
   fake::Fail("twai_node_get_info", ESP_FAIL);
   KB_CHECK_EQ(can.Recover(kb::Milliseconds{5U}), Status::Fault);
+}
+
+KB_TEST("can v6: every bus-off loses the frame in the hardware, and the port still sends") {
+  Fresh();
+  esp::CanController can{Config()}; // tx_queue 2
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  const CanFrame f = Frame(0x42U, 2U);
+  for (uint32_t cycle = 0U; cycle < 5U; ++cycle) { // more cycles than the port has slots
+    KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok);
+    fake::TwaiNodeState(TWAI_ERROR_BUS_OFF); // the SDK ends the frame without a callback
+    fake::TwaiRecoveryReads(1U);
+    KB_CHECK_EQ(can.Recover(kb::Milliseconds{10U}), Status::Ok);
+    KB_CHECK_EQ(fake::TwaiInFlight(), 0U);
+  }
+  KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok);
+  KB_CHECK_EQ(can.Status().Value().tx_failed, 0U); // a lost frame is not a callback
+}
+
+KB_TEST("can v6: no frame queued before a bus-off is sent after the recovery") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  const CanFrame setpoint = Frame(0x200U, 4U);
+  KB_CHECK_EQ(can.Send(Frame(0x100U, 1U), kb::Milliseconds{1U}), Status::Ok); // in the hardware
+  static_cast<void>(can.Send(setpoint, kb::Milliseconds{1U})); // a second frame, however it ends
+  fake::TwaiNodeState(TWAI_ERROR_BUS_OFF);
+  fake::TwaiRecoveryReads(2U);
+  KB_CHECK_EQ(can.Recover(kb::Milliseconds{10U}), Status::Ok);
+  KB_CHECK_EQ(fake::TwaiInFlight(), 0U);
+  for (const auto& on_wire : fake::TwaiWire()) {
+    KB_CHECK(on_wire.id != 0x200U); // the setpoint never reached the bus
+  }
+  KB_CHECK_EQ(fake::TwaiWire().size(), 1U);
+}
+
+KB_TEST("can v6: Release works on a bus-off node, which the SDK will not disable") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  fake::TwaiNodeState(TWAI_ERROR_BUS_OFF);
+  KB_CHECK_EQ(can.Release(), Status::Ok);
+  KB_CHECK_EQ(fake::TwaiNodesAlive(), 0);
+  KB_CHECK_EQ(fake::Calls("twai_node_disable"), 1U); // refused by the fake, as by the SDK
+}
+
+KB_TEST("can v6: a new node is enabled with its error counters at 0") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  const kb::Result<esp::CanStatus> s = can.Status();
+  KB_REQUIRE(s.IsOk());
+  KB_CHECK_EQ(s.Value().tx_error_counter, 0U);
+  KB_CHECK_EQ(s.Value().bus_errors, 0U);
 }
 
 KB_TEST("can v6: Release waits for running calls") {

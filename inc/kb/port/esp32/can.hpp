@@ -77,7 +77,7 @@ struct CanConfig {
   int16_t rx_pin{-1};            ///< GPIO from the transceiver's RXD.
   uint32_t bitrate{500000U};     ///< Bits per second (see the file comment).
   CanMode mode{CanMode::Normal}; ///< Mode.
-  uint8_t tx_queue{8U};          ///< SDK transmit queue length.
+  uint8_t tx_queue{8U};          ///< SDK transmit queue length (ESP-IDF 6: only checked, see can.md).
   uint8_t rx_queue{16U};         ///< SDK receive queue length.
 };
 

@@ -190,7 +190,20 @@ void TwaiFeed(uint32_t id, bool extended, bool remote, uint16_t dlc, std::span<c
               bool fd = false);
 /** @brief The oldest frame the SDK holds is done: on_tx_done runs with its pointer. */
 void TwaiFinishTx(bool success);
+/** @brief TEC, REC and the bus-error count the SDK reports (a new node reports 0; an enable
+ *         clears the counters, a recover clears the bus-error count). */
+void TwaiErrors(uint16_t tec, uint16_t rec, uint32_t bus_errors);
+/** @brief Replace the user pointer the SDK hands to the callbacks (a port must not rely on it). */
+void TwaiUserContext(void* context);
+/** @brief Frames as each twai_node_transmit call read them. */
 [[nodiscard]] const std::vector<TwaiSentFrame>& TwaiSent();
+/** @brief Frames as the hardware started them: a frame in an idle node at once, a queued one when
+ *         the one before it is done or, after a bus-off, when the recovery ends. */
+[[nodiscard]] const std::vector<TwaiSentFrame>& TwaiWire();
+[[nodiscard]] int TwaiRetryCount();
+[[nodiscard]] int TwaiInterruptPriority();
+[[nodiscard]] int TwaiTxPin();
+[[nodiscard]] int TwaiRxPin();
 [[nodiscard]] std::size_t TwaiInFlight(); ///< Frames the SDK holds a pointer to.
 [[nodiscard]] uint32_t TwaiBitrate();
 [[nodiscard]] uint32_t TwaiDepth();

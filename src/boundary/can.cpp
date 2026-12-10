@@ -21,10 +21,7 @@
 #include "sdk.hpp"
 #include "soc/soc_caps.h"
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
-#include <type_traits>
-
 #include "esp_attr.h"
-#include "esp_heap_caps.h"
 #include "esp_twai.h"
 #include "esp_twai_onchip.h"
 #include "freertos/queue.h"
@@ -71,22 +68,17 @@ struct RxItem {
   std::array<uint8_t, kb::iface::kCanMaxDlc> data{};
 };
 
-// A frame on its way out: the SDK holds `frame` (first member, so the SDK's pointer is the slot's)
-// and its buffer until the transmit-done callback returns the slot to the free queue.
-struct TxSlot {
-  twai_frame_t frame{};
-  std::array<uint8_t, kb::iface::kCanMaxDlc> data{};
-};
-static_assert(std::is_standard_layout_v<TxSlot>,
-              "the SDK's frame pointer is converted to the slot");
-
+// One table entry per controller. The port keeps ONE frame in the SDK at a time (see TwaiSend), so
+// the SDK's own transmit queue is always empty and a bus-off can neither keep nor send stale
+// frames: the frame in the hardware buffer is lost by the bus-off itself, and nothing waits behind
+// it. The SDK holds a pointer to `frame` and its buffer until the frame is done, so the entry owns
+// them.
 struct TwaiPort {
   twai_node_handle_t node{nullptr};
-  QueueHandle_t rx{nullptr}; // RxItem queue, config.rx_queue deep
-  QueueHandle_t free_slots{
-      nullptr}; // uint8_t slot numbers; a Send takes one, the SDK's callback gives it back
-  TxSlot* slots{nullptr};  // config.tx_queue slots (heap, once, until TwaiClose)
-  uint32_t enabled{0U};    // twai_node_enable done: the SDK has no stopped state of its own
+  QueueHandle_t rx{nullptr};   // RxItem queue, config.rx_queue deep
+  QueueHandle_t gate{nullptr}; // one token: whoever holds it may use `frame`
+  twai_frame_t frame{};
+  std::array<uint8_t, kb::iface::kCanMaxDlc> data{};
   uint32_t recovering{0U}; // set before twai_node_recover, cleared by the state-change callback
   uint32_t tx_failed{0U};  // transmit-done callbacks with is_tx_success false
   uint32_t rx_missed{0U};  // received frames dropped because the receive queue was full
@@ -118,14 +110,12 @@ std::array<TwaiPort, SOC_TWAI_CONTROLLER_NUM>& TwaiPorts() noexcept {
          (bitrate == 800000U) || (bitrate == 1000000U);
 }
 
+// The SDK has no stopped state: a node that is not enabled reports bus-off, and the port enables
+// the node at open and disables it only at close.
 [[nodiscard]] CanState StateOf(const TwaiPort& port, twai_error_state_t state) noexcept {
   CanState out = CanState::Running;
-  if (FlagGet(port.enabled) == 0U) {
-    out = CanState::Stopped;
-  } else if (state == TWAI_ERROR_BUS_OFF) {
+  if (state == TWAI_ERROR_BUS_OFF) {
     out = (FlagGet(port.recovering) != 0U) ? CanState::Recovering : CanState::BusOff;
-  } else {
-    out = CanState::Running;
   }
   return out;
 }
@@ -156,19 +146,15 @@ IRAM_ATTR bool OnRxDone(twai_node_handle_t node, const twai_rx_done_event_data_t
   return woken == pdTRUE;
 }
 
-// Interrupt: a frame left the SDK (sent, or failed for good). Count a failure; give the slot back.
+// Interrupt: the frame left the SDK (sent, or failed for good). Count a failure. A frame lost by a
+// bus-off never gets here: nothing depends on it (TwaiSend).
 IRAM_ATTR bool OnTxDone(twai_node_handle_t /*node*/, const twai_tx_done_event_data_t* edata,
                         void* user_ctx) {
   TwaiPort& port = *static_cast<TwaiPort*>(user_ctx);
-  BaseType_t woken = pdFALSE;
   if (!edata->is_tx_success) {
     CountUp(port.tx_failed);
   }
-  const auto* const slot =
-      static_cast<const TxSlot*>(static_cast<const void*>(edata->done_tx_frame));
-  const auto number = static_cast<uint8_t>(slot - port.slots);
-  static_cast<void>(xQueueSendFromISR(port.free_slots, &number, &woken));
-  return woken == pdTRUE;
+  return false;
 }
 
 // Interrupt: the node left bus-off, so a recovery that was running is over.
@@ -186,31 +172,21 @@ void PortFree(TwaiPort& port) noexcept {
   if (port.rx != nullptr) {
     vQueueDelete(port.rx);
   }
-  if (port.free_slots != nullptr) {
-    vQueueDelete(port.free_slots);
+  if (port.gate != nullptr) {
+    vQueueDelete(port.gate);
   }
-  heap_caps_free(port.slots); // nullptr is fine
   port = TwaiPort{};
 }
 
-// The receive queue, the free-slot queue (all slots in it) and the slot storage.
+// The receive queue and the transmit gate (its one token in it).
 [[nodiscard]] esp_err_t PortAllocate(TwaiPort& port, const CanConfig& config) noexcept {
-  const UBaseType_t slot_count = config.tx_queue;
   port.rx = xQueueCreate(config.rx_queue, static_cast<UBaseType_t>(sizeof(RxItem)));
-  port.free_slots = xQueueCreate(slot_count, static_cast<UBaseType_t>(sizeof(uint8_t)));
-  port.slots = static_cast<TxSlot*>(
-      heap_caps_aligned_alloc(alignof(TxSlot), slot_count * sizeof(TxSlot), MALLOC_CAP_INTERNAL));
-  esp_err_t err = ((port.rx != nullptr) && (port.free_slots != nullptr) && (port.slots != nullptr))
-                      ? ESP_OK
-                      : ESP_ERR_NO_MEM;
-  for (std::size_t i = 0U; (err == ESP_OK) && (i < slot_count); ++i) {
-    port.slots[i] = TxSlot{};
-    const auto number = static_cast<uint8_t>(i);
-    if (xQueueSend(port.free_slots, &number, 0U) != pdTRUE) {
-      err = ESP_ERR_NO_MEM;
-    }
-  }
-  return err;
+  port.gate = xQueueCreate(1U, static_cast<UBaseType_t>(sizeof(uint8_t)));
+  const uint8_t token = 0U;
+  return ((port.rx != nullptr) && (port.gate != nullptr) &&
+          (xQueueSend(port.gate, &token, 0U) == pdTRUE))
+             ? ESP_OK
+             : ESP_ERR_NO_MEM;
 }
 
 [[nodiscard]] esp_err_t NodeCreate(TwaiPort& port, const CanConfig& config) noexcept {
@@ -221,8 +197,8 @@ void PortFree(TwaiPort& port) noexcept {
   node.io_cfg.bus_off_indicator = Pin(-1);
   node.bit_timing.bitrate = config.bitrate;
   node.fail_retry_cnt = -1; // retransmit until acknowledged, as the v5 driver did
-  node.tx_queue_depth = config.tx_queue;
-  node.intr_priority = 1; // ESP_INTR_FLAG_LEVEL1, as before
+  node.tx_queue_depth = 1U; // the SDK never holds more than the frame in the hardware (TwaiSend)
+  node.intr_priority = 1;   // ESP_INTR_FLAG_LEVEL1, as before
   node.flags.enable_self_test = (config.mode == CanMode::NoAck) ? 1U : 0U;
   node.flags.enable_listen_only = (config.mode == CanMode::ListenOnly) ? 1U : 0U;
   twai_event_callbacks_t callbacks{};
@@ -315,10 +291,8 @@ int32_t TwaiOpen(const CanConfig& config) noexcept {
     }
     if (err == ESP_OK) {
       err = twai_node_enable(port.node);
-      if (err == ESP_OK) {
-        FlagPut(port.enabled, 1U);
-      } else {
-        static_cast<void>(twai_node_delete(port.node));
+      if (err != ESP_OK) {
+        static_cast<void>(twai_node_delete(port.node)); // never enabled: the SDK allows it
       }
     }
     if (err != ESP_OK) {
@@ -334,52 +308,64 @@ int32_t TwaiClose(uint8_t controller) noexcept {
   TwaiPort& port = TwaiPorts()[controller];
   esp_err_t err = ESP_OK;
   if (port.node != nullptr) {
-    if (FlagGet(port.enabled) != 0U) {
-      static_cast<void>(twai_node_disable(port.node)); // no callback runs after it
-      FlagPut(port.enabled, 0U);
-    }
+    // The SDK refuses to disable a bus-off node (it reports ESP_ERR_INVALID_STATE) but deletes it
+    // all the same, so the result is not needed. After either call no callback runs.
+    static_cast<void>(twai_node_disable(port.node));
     FlagPut(port.recovering, 0U);
     err = twai_node_delete(port.node);
     if (err == ESP_OK) {
-      PortFree(port); // the SDK no longer calls back: the queues and slots may go
+      PortFree(port); // the SDK no longer calls back: the queues may go
     }
   }
   return err;
 }
 
+// One frame at a time. The v5.5 driver emptied its transmit queue when a bus-off recovery began,
+// so a setpoint or an enable queued before a fault was never sent after it. The v6 SDK keeps its
+// queue and sends it when the node is back, and has no call to empty it. So the port never lets a
+// frame wait in the SDK: it takes the gate, waits until the SDK has finished the frame before,
+// and only then hands over the next. A bus-off then leaves nothing behind but the frame in the
+// hardware buffer, which the SDK drops (no callback, so nothing here counts on one).
 int32_t TwaiSend(uint8_t controller, const kb::iface::CanFrame& frame,
                  uint32_t timeout_ms) noexcept {
   TwaiPort& port = TwaiPorts()[controller];
+  const uint64_t start_us = NowUs();
   twai_node_status_t status{};
   esp_err_t err = twai_node_get_info(port.node, &status, nullptr);
-  uint8_t number = 0U;
-  // A bus-off (or stopped) node refuses at once, as the v5 driver did, not after a wait for a slot
-  // that frames held back by the bus-off would never free.
+  uint8_t token = 0U;
+  // A bus-off node refuses at once, as the v5 driver did.
   if ((err == ESP_OK) && (status.state == TWAI_ERROR_BUS_OFF)) {
     err = ESP_ERR_INVALID_STATE;
   }
-  if ((err == ESP_OK) &&
-      (xQueueReceive(port.free_slots, &number, TicksCeil(timeout_ms)) != pdTRUE)) {
-    err = ESP_ERR_TIMEOUT; // every slot is on its way out
-  }
-  if (err == ESP_OK) {
-    TxSlot& slot = port.slots[number];
-    slot.frame = twai_frame_t{};
-    slot.frame.header.id = frame.id;
-    slot.frame.header.dlc = frame.dlc;
-    slot.frame.header.ide = frame.extended ? 1U : 0U;
-    slot.frame.header.rtr = frame.remote ? 1U : 0U;
-    slot.data = frame.data;
-    if (!frame.remote && (frame.dlc != 0U)) {
-      slot.frame.buffer = slot.data.data();
-      slot.frame.buffer_len = frame.dlc;
+  if ((err == ESP_OK) && (xQueueReceive(port.gate, &token, TicksCeil(timeout_ms)) != pdTRUE)) {
+    err = ESP_ERR_TIMEOUT; // another Send is between its wait and its hand-over
+  } else if (err == ESP_OK) {
+    const uint64_t spent_ms = (NowUs() - start_us) / kMsPerSecond;
+    const uint32_t left_ms =
+        (spent_ms < timeout_ms) ? static_cast<uint32_t>(timeout_ms - spent_ms) : 0U;
+    // The frame before this one is done (or the node went bus-off, or the time is up).
+    err = twai_node_transmit_wait_all_done(port.node, static_cast<int>(left_ms));
+    if (err == ESP_ERR_TIMEOUT) {
+      // A bus-off while waiting leaves the frame in the hardware buffer for ever (until a
+      // recovery).
+      static_cast<void>(twai_node_get_info(port.node, &status, nullptr));
+      err = (status.state == TWAI_ERROR_BUS_OFF) ? ESP_ERR_INVALID_STATE : ESP_ERR_TIMEOUT;
     }
-    // Timeout 0: a slot is a place in the SDK's queue (its depth is the number of slots), so a
-    // full queue cannot be the answer.
-    err = twai_node_transmit(port.node, &slot.frame, 0);
-    if (err != ESP_OK) {
-      static_cast<void>(xQueueSend(port.free_slots, &number, 0U)); // never queued: the slot is free
+    if (err == ESP_OK) {
+      port.frame = twai_frame_t{};
+      port.frame.header.id = frame.id;
+      port.frame.header.dlc = frame.dlc;
+      port.frame.header.ide = frame.extended ? 1U : 0U;
+      port.frame.header.rtr = frame.remote ? 1U : 0U;
+      port.data = frame.data;
+      if (!frame.remote && (frame.dlc != 0U)) {
+        port.frame.buffer = port.data.data();
+        port.frame.buffer_len = frame.dlc;
+      }
+      // Timeout 0: the SDK is idle, so the frame goes straight to the hardware.
+      err = twai_node_transmit(port.node, &port.frame, 0);
     }
+    static_cast<void>(xQueueSend(port.gate, &token, 0U)); // the next Send waits for this frame
   }
   return err;
 }
@@ -417,27 +403,18 @@ int32_t TwaiStatus(uint8_t controller, CanStatus& status) noexcept {
 
 int32_t TwaiRecover(uint8_t controller) noexcept {
   TwaiPort& port = TwaiPorts()[controller];
-  esp_err_t err = ESP_ERR_INVALID_STATE; // a stopped node has nothing to recover
-  if (FlagGet(port.enabled) != 0U) {
-    FlagPut(port.recovering, 1U); // before the call: the callback may clear it at once
-    err = twai_node_recover(port.node);
-    if (err != ESP_OK) {
-      FlagPut(port.recovering, 0U);
-    }
+  FlagPut(port.recovering, 1U); // before the call: the callback may clear it at once
+  const esp_err_t err = twai_node_recover(port.node);
+  if (err != ESP_OK) {
+    FlagPut(port.recovering, 0U);
   }
   return err;
 }
 
-int32_t TwaiStart(uint8_t controller) noexcept {
-  TwaiPort& port = TwaiPorts()[controller];
-  esp_err_t err = ESP_ERR_INVALID_STATE; // already running
-  if (FlagGet(port.enabled) == 0U) {
-    err = twai_node_enable(port.node);
-    if (err == ESP_OK) {
-      FlagPut(port.enabled, 1U);
-    }
-  }
-  return err;
+// The SDK recovers into a running node (the v5.5 driver recovered into a stopped one), so there is
+// never a stopped node to start.
+int32_t TwaiStart(uint8_t /*controller*/) noexcept {
+  return ESP_ERR_INVALID_STATE;
 }
 #else
 int32_t TwaiOpen(const CanConfig& config) noexcept {

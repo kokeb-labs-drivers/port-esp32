@@ -52,8 +52,16 @@ struct twai_obj_t {
 #ifdef KB_FAKE_IDF_V6
 struct twai_node_base {
   bool exists{false};
-  bool enabled{false}; // the SDK's state is BUS_OFF while disabled; the fake keeps both apart
+  // One state, as in the SDK: a node that is not enabled (new, disabled) is BUS_OFF, like one that
+  // went bus-off. Enable, disable, delete and callback registration all key on it.
   twai_error_state_t state{TWAI_ERROR_BUS_OFF};
+  uint16_t tec{0U};
+  uint16_t rec{0U};
+  uint32_t bus_err{0U};
+  int8_t retry_cnt{0};
+  int intr_priority{0};
+  int tx_pin{0};
+  int rx_pin{0};
   twai_event_callbacks_t cbs{};
   void* user_ctx{nullptr};
   uint32_t bitrate{0U};
@@ -61,7 +69,9 @@ struct twai_node_base {
   bool self_test{false};
   bool listen_only{false};
   uint32_t recovery_left{0U};
-  std::deque<const twai_frame_t*> in_flight; // the SDK keeps the caller's frame until it is done
+  // The SDK keeps the caller's frame until it is done. The front is in the hardware buffer, the
+  // rest wait in the SDK's queue.
+  std::deque<const twai_frame_t*> in_flight;
   twai_frame_t rx_current{};
 };
 #endif
@@ -209,7 +219,8 @@ struct State {
   std::array<twai_node_base, 2> tnodes{};
   int tnodes_alive{0};
   uint32_t tnode_recovery_reads{2U};
-  std::vector<fake::TwaiSentFrame> tnode_sent;
+  std::vector<fake::TwaiSentFrame> tnode_sent; // as read by each twai_node_transmit call
+  std::vector<fake::TwaiSentFrame> tnode_wire; // as the hardware started each frame
   std::vector<uint8_t> tnode_rx_data;
 #endif
   std::vector<std::unique_ptr<fake_queue>> rtos_queues; // xQueueCreate
@@ -700,12 +711,38 @@ namespace {
 twai_node_base& Node() {
   return S().tnodes[0];
 }
+TwaiSentFrame Snapshot(const twai_frame_t& frame) {
+  TwaiSentFrame sent{};
+  sent.id = frame.header.id;
+  sent.extended = frame.header.ide != 0U;
+  sent.remote = frame.header.rtr != 0U;
+  sent.dlc = frame.header.dlc;
+  sent.buffer_len = static_cast<uint32_t>(frame.buffer_len);
+  for (std::size_t i = 0U; (i < frame.buffer_len) && (i < sent.data.size()); ++i) {
+    sent.data[i] = frame.buffer[i]; // the SDK reads the caller's buffer when the frame starts
+  }
+  return sent;
+}
+// The front frame of the queue goes into the hardware buffer.
+void StartFront(twai_node_base& n) {
+  if (!n.in_flight.empty()) {
+    S().tnode_wire.push_back(Snapshot(*n.in_flight.front()));
+  }
+}
 void SetState(twai_node_base& n, twai_error_state_t to) {
   const twai_error_state_t from = n.state;
   n.state = to;
   if (n.cbs.on_state_change != nullptr) {
     const twai_state_change_event_data_t e{from, to};
     n.cbs.on_state_change(&n, &e, n.user_ctx);
+  }
+  if ((from == TWAI_ERROR_BUS_OFF) && (to == TWAI_ERROR_ACTIVE)) {
+    // As the SDK's interrupt: the frame in the hardware buffer when the node went bus-off is
+    // forgotten with no callback; what waits in the queue is started now.
+    if (!n.in_flight.empty()) {
+      n.in_flight.pop_front();
+    }
+    StartFront(n);
   }
 }
 } // namespace
@@ -714,6 +751,14 @@ void TwaiNodeState(twai_error_state_t state) {
 }
 void TwaiRecoveryReads(uint32_t reads) {
   S().tnode_recovery_reads = reads;
+}
+void TwaiErrors(uint16_t tec, uint16_t rec, uint32_t bus_errors) {
+  Node().tec = tec;
+  Node().rec = rec;
+  Node().bus_err = bus_errors;
+}
+void TwaiUserContext(void* context) {
+  Node().user_ctx = context;
 }
 void TwaiFeed(uint32_t id, bool extended, bool remote, uint16_t dlc, std::span<const uint8_t> data,
               bool fd) {
@@ -732,16 +777,33 @@ void TwaiFeed(uint32_t id, bool extended, bool remote, uint16_t dlc, std::span<c
 }
 void TwaiFinishTx(bool success) {
   twai_node_base& n = Node();
-  if (!n.in_flight.empty()) {
+  // A bus-off node completes nothing: its hardware buffer is cleared without an interrupt.
+  if (!n.in_flight.empty() && (n.state != TWAI_ERROR_BUS_OFF)) {
     const twai_tx_done_event_data_t e{success, n.in_flight.front()};
-    n.in_flight.pop_front();
     if (n.cbs.on_tx_done != nullptr) {
       n.cbs.on_tx_done(&n, &e, n.user_ctx);
     }
+    n.in_flight.pop_front();
+    StartFront(n);
   }
 }
 const std::vector<TwaiSentFrame>& TwaiSent() {
   return S().tnode_sent;
+}
+const std::vector<TwaiSentFrame>& TwaiWire() {
+  return S().tnode_wire;
+}
+int TwaiRetryCount() {
+  return Node().retry_cnt;
+}
+int TwaiInterruptPriority() {
+  return Node().intr_priority;
+}
+int TwaiTxPin() {
+  return Node().tx_pin;
+}
+int TwaiRxPin() {
+  return Node().rx_pin;
 }
 std::size_t TwaiInFlight() {
   return Node().in_flight.size();
@@ -1647,9 +1709,13 @@ esp_err_t twai_new_node_onchip(const twai_onchip_node_config_t* config, twai_nod
     return ESP_ERR_INVALID_ARG;
   }
   *free_node = twai_node_base{};
-  free_node->exists = true;
+  free_node->exists = true; // and BUS_OFF, until it is enabled
   free_node->bitrate = config->bit_timing.bitrate;
   free_node->depth = config->tx_queue_depth;
+  free_node->retry_cnt = config->fail_retry_cnt;
+  free_node->intr_priority = config->intr_priority;
+  free_node->tx_pin = static_cast<int>(config->io_cfg.tx);
+  free_node->rx_pin = static_cast<int>(config->io_cfg.rx);
   free_node->self_test = config->flags.enable_self_test != 0U;
   free_node->listen_only = config->flags.enable_listen_only != 0U;
   ++S().tnodes_alive;
@@ -1659,8 +1725,8 @@ esp_err_t twai_new_node_onchip(const twai_onchip_node_config_t* config, twai_nod
 esp_err_t twai_node_register_event_callbacks(twai_node_handle_t node,
                                              const twai_event_callbacks_t* cbs, void* user_data) {
   FAKE_INJECT("twai_node_register_event_callbacks");
-  if (node->enabled) {
-    return ESP_ERR_INVALID_STATE;
+  if (node->state != TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE; // "must when node stopped"
   }
   node->cbs = *cbs;
   node->user_ctx = user_data;
@@ -1668,26 +1734,28 @@ esp_err_t twai_node_register_event_callbacks(twai_node_handle_t node,
 }
 esp_err_t twai_node_enable(twai_node_handle_t node) {
   FAKE_INJECT("twai_node_enable");
-  if (node->enabled) {
-    return ESP_ERR_INVALID_STATE;
+  if (node->state != TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE; // already enabled
   }
-  node->enabled = true;
+  // A bus-off node is accepted too: it restarts at once, error counters cleared, with no
+  // recovery sequence.
   node->state = TWAI_ERROR_ACTIVE;
+  node->tec = 0U;
+  node->rec = 0U;
   return ESP_OK;
 }
 esp_err_t twai_node_disable(twai_node_handle_t node) {
   FAKE_INJECT("twai_node_disable");
-  if (!node->enabled) {
-    return ESP_ERR_INVALID_STATE;
+  if (node->state == TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE; // "node already disabled": a bus-off node is refused too
   }
-  node->enabled = false;
   node->state = TWAI_ERROR_BUS_OFF; // no callback: the SDK stores it silently
   return ESP_OK;
 }
 esp_err_t twai_node_delete(twai_node_handle_t node) {
   FAKE_INJECT("twai_node_delete");
-  if (node->enabled) {
-    return ESP_ERR_INVALID_STATE;
+  if (node->state != TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE; // "must when node stopped"
   }
   *node = twai_node_base{};
   --S().tnodes_alive;
@@ -1699,6 +1767,7 @@ esp_err_t twai_node_recover(twai_node_handle_t node) {
     return ESP_ERR_INVALID_STATE;
   }
   node->recovery_left = S().tnode_recovery_reads;
+  node->bus_err = 0U;
   return ESP_OK;
 }
 esp_err_t twai_node_get_info(twai_node_handle_t node, twai_node_status_t* status,
@@ -1713,11 +1782,13 @@ esp_err_t twai_node_get_info(twai_node_handle_t node, twai_node_status_t* status
   if (status != nullptr) {
     *status = twai_node_status_t{};
     status->state = node->state;
-    status->tx_error_count = 7U;
-    status->rx_error_count = 3U;
+    status->tx_error_count = node->tec;
+    status->rx_error_count = node->rec;
+    const std::size_t queued = node->in_flight.empty() ? 0U : (node->in_flight.size() - 1U);
+    status->tx_queue_remaining = node->depth - static_cast<uint32_t>(queued);
   }
   if (record != nullptr) {
-    record->bus_err_num = 1U;
+    record->bus_err_num = node->bus_err;
   }
   return ESP_OK;
 }
@@ -1732,18 +1803,20 @@ esp_err_t twai_node_transmit(twai_node_handle_t node, const twai_frame_t* frame,
   if (node->in_flight.size() >= (static_cast<std::size_t>(node->depth) + 1U)) {
     return ESP_ERR_TIMEOUT; // the SDK's queue and its one hardware slot are full
   }
-  fake::TwaiSentFrame sent{};
-  sent.id = frame->header.id;
-  sent.extended = frame->header.ide != 0U;
-  sent.remote = frame->header.rtr != 0U;
-  sent.dlc = frame->header.dlc;
-  sent.buffer_len = static_cast<uint32_t>(frame->buffer_len);
-  for (std::size_t i = 0U; (i < frame->buffer_len) && (i < sent.data.size()); ++i) {
-    sent.data[i] = frame->buffer[i]; // read now, and again by the SDK until the frame is done
-  }
-  S().tnode_sent.push_back(sent);
+  S().tnode_sent.push_back(fake::Snapshot(*frame));
   node->in_flight.push_back(frame);
+  if (node->in_flight.size() == 1U) {
+    fake::StartFront(*node); // the hardware was idle
+  }
   return ESP_OK;
+}
+esp_err_t twai_node_transmit_wait_all_done(twai_node_handle_t node, int) {
+  FAKE_INJECT("twai_node_transmit_wait_all_done");
+  if (node->state == TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  // The fake does not let time pass: frames still held are not done.
+  return node->in_flight.empty() ? ESP_OK : ESP_ERR_TIMEOUT;
 }
 esp_err_t twai_node_receive_from_isr(twai_node_handle_t node, twai_frame_t* rx_frame) {
   FAKE_INJECT("twai_node_receive_from_isr");
