@@ -51,7 +51,7 @@ pinned), joined by one gate
 | Caller | Reusable workflow | What |
 | --- | --- | --- |
 | `ci-host.yml` | `ru-host-ci` | GCC and Clang builds, the tests, cppcheck over `inc/` and `src/` (its clang-tidy 18 cannot read the org configuration; clang-tidy runs in `ci-cpp-lint.yml`) |
-| `ci-quality.yml` | `ru-host-quality` | Coverage, sanitizers and complexity at level high |
+| `ci-quality.yml` | `ru-host-quality` | Coverage, sanitizers and complexity at level high. `gcovr.cfg` (read by gcovr from the repository root, also by `tools/preflight.sh`) sets `merge-mode-functions = separate`: `dma.cpp` and `can.cpp` are compiled twice (the v5.5 body in `kb_port_esp32_full`, the v6 body in `kb_port_esp32_full_v6`), so a function such as `TwaiOpen` sits on two lines and the default strict merge aborts. The two bodies cover disjoint lines, so the line merge is exact and each body counts once towards the floors |
 | `ci-misra.yml` | `ru-misra` | MISRA C++:2023 and the KB-CPP20 profile, host and Cortex-M traced builds, the boundary files' records |
 | `ci-cpp-lint.yml` | `ru-cpp-lint` | clang-format 20 and clang-tidy 20 |
 | `ci-cross-build.yml` | `ru-cross-build` | The platform-free logic for Cortex-M0+, M4F and M7F |

@@ -7,6 +7,10 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Added
 
+- `gcovr.cfg` with `merge-mode-functions = separate`: coverage over the two test libraries that compile the v5.5 and the
+  v6 body of `can.cpp` and `dma.cpp` no longer aborts on a function that sits on two lines. Both bodies are counted
+  (`can.cpp`: 314 lines, 30 functions); the floors are unchanged.
+
 - `tools/check_layout.py` refuses a document that claims the port was verified on the bench while
   `docs/assurance/bench/runs/` holds no run record; the docs claimed it for ESP-IDF v5.5 and its CAN path, and no run
   has been recorded (they now say "pinned").
