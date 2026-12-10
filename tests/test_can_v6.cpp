@@ -188,8 +188,6 @@ KB_TEST("can v6: a refused call gives the turn back") {
   fake::TwaiFinishTx(true);
   fake::Fail("twai_node_get_info", ESP_ERR_INVALID_ARG);
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::InvalidArgument);
-  fake::Fail("twai_node_transmit_wait_all_done", ESP_ERR_INVALID_ARG);
-  KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::InvalidArgument);
   KB_CHECK_EQ(can.Send(f, kb::Milliseconds{1U}), Status::Ok); // the turn came back each time
 }
 
@@ -388,6 +386,73 @@ KB_TEST("can v6: the callbacks find their controller by the node, not by the SDK
   fake::TwaiNodeState(TWAI_ERROR_BUS_OFF);
   fake::TwaiRecoveryReads(1U);
   KB_CHECK_EQ(can.Recover(kb::Milliseconds{10U}), Status::Ok); // the state-change callback ran
+}
+
+namespace {
+void SetBusOff(void*) {
+  fake::TwaiNodeState(TWAI_ERROR_BUS_OFF);
+}
+} // namespace
+
+KB_TEST(
+    "can v6: A done, B sent, C waits: C is never handed to the SDK, even if the SDK says idle") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  fake::TwaiLateIdle(
+      true); // twai_node_transmit_wait_all_done would answer OK while B is on the wire
+  KB_CHECK_EQ(can.Send(Frame(0xA, 1U), kb::Milliseconds{1U}), Status::Ok);
+  fake::TwaiFinishTx(true); // A is done: its callback gave the turn back
+  KB_CHECK_EQ(can.Send(Frame(0xB, 2U), kb::Milliseconds{0U}), Status::Ok);      // at once
+  KB_CHECK_EQ(can.Send(Frame(0xC, 3U), kb::Milliseconds{2U}), Status::Timeout); // B is on the wire
+  KB_CHECK_EQ(fake::Calls("twai_node_transmit"), 2U);
+  KB_CHECK_EQ(fake::TwaiInFlight(), 1U);  // nothing queued behind B
+  KB_CHECK_EQ(fake::TwaiHeld().id, 0xBU); // and B's storage was not touched
+  KB_CHECK_EQ(fake::TwaiHeld().dlc, 2U);
+  KB_CHECK_EQ(can.Send(Frame(0xD, 4U), kb::Milliseconds{2U}), Status::Timeout); // D too
+  KB_CHECK_EQ(fake::TwaiHeld().id, 0xBU);
+  KB_CHECK_EQ(fake::Calls("twai_node_transmit_wait_all_done"), 0U); // the port does not ask the SDK
+  // A bus-off while B is on the wire, then the recovery: C and D were never sent, nothing is.
+  fake::TwaiNodeState(TWAI_ERROR_BUS_OFF);
+  fake::TwaiRecoveryReads(1U);
+  KB_CHECK_EQ(can.Recover(kb::Milliseconds{10U}), Status::Ok);
+  KB_CHECK_EQ(fake::TwaiInFlight(), 0U);
+  KB_CHECK_EQ(fake::TwaiWire().size(), 2U);                                // A and B only
+  KB_CHECK_EQ(can.Send(Frame(0xE, 1U), kb::Milliseconds{0U}), Status::Ok); // the turn is back
+  KB_CHECK_EQ(fake::TwaiHeld().id, 0xEU);
+}
+
+KB_TEST("can v6: the turn comes back from the callbacks, not from the SDK's idle answer") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(can.Send(Frame(1U, 1U), kb::Milliseconds{0U}), Status::Ok);
+  KB_CHECK_EQ(can.Send(Frame(2U, 1U), kb::Milliseconds{0U}), Status::Timeout); // 0 ms: never waits
+  fake::TwaiFinishTx(true);
+  KB_CHECK_EQ(can.Send(Frame(2U, 1U), kb::Milliseconds{0U}), Status::Ok);
+}
+
+KB_TEST("can v6: a bus-off while Send waits for the turn is BusError, not Timeout") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(can.Send(Frame(1U, 1U), kb::Milliseconds{1U}), Status::Ok);
+  fake::Hook("xQueueReceive", SetBusOff, nullptr); // the bus-off happens during the wait
+  KB_CHECK_EQ(can.Send(Frame(2U, 1U), kb::Milliseconds{3U}), Status::BusError);
+  KB_CHECK(FailedWith(can.LastError(), Status::BusError, ESP_ERR_INVALID_STATE));
+}
+
+KB_TEST("can v6: the turn is waited for with the caller's timeout rounded up, and transmit never "
+        "waits") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(can.Send(Frame(1U, 1U), kb::Milliseconds{1U}), Status::Ok);
+  KB_CHECK_EQ(fake::TwaiLastTransmitTimeout(), 0);
+  KB_CHECK_EQ(can.Send(Frame(2U, 1U), kb::Milliseconds{3U}), Status::Timeout);
+  KB_CHECK_EQ(fake::QueueLastTicks(), 3U); // 1 kHz tick: 3 ms is 3 ticks
+  KB_CHECK_EQ(can.Send(Frame(2U, 1U), kb::Milliseconds{1U}), Status::Timeout);
+  KB_CHECK_EQ(fake::QueueLastTicks(), 1U);
 }
 
 KB_TEST("can v6: Release waits for running calls") {

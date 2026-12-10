@@ -16,7 +16,7 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
   the DMA memory rule is rebuilt from `esp_ptr_dma_capable` and `esp_cache_get_alignment`) and `src/boundary/can.cpp`
   (`driver/twai.h` is an `#error`; the CAN boundary uses the `esp_twai` node API, with a receive queue, counters and
   the recovering state kept by the port, and one frame at a time handed to the SDK: the v6 SDK keeps queued frames
-  through a bus-off and sends them after it, the v5.5 driver dropped them, and no setpoint may go out after a fault).
+  through a bus-off and sends them after it, the v5.5 driver dropped them, and no frame queued before a bus-off may go out after it; the turn for the next frame comes from the port's own callbacks, not from the SDK's late idle signal).
   The v6 CAN state is static, in the port's own table (no heap: `xQueueCreateStatic`; an `rx_queue` over 64 is refused on
   v6); the callbacks find their controller by the node handle, not by the SDK's user pointer.
   `CanController` and the platform-free logic do not

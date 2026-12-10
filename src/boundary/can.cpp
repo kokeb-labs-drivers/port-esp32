@@ -72,10 +72,13 @@ struct RxItem {
 };
 
 // One table entry per controller. The port keeps ONE frame in the SDK at a time (see TwaiSend), so
-// the SDK's own transmit queue is always empty and a bus-off can neither keep nor send stale
-// frames: the frame in the hardware buffer is lost by the bus-off itself, and nothing waits behind
-// it. The SDK holds a pointer to `frame` and its buffer until the frame is done, so the entry owns
-// them. The queues are static (xQueueCreateStatic): their control blocks and storage are here.
+// the SDK's own transmit queue is always empty and a bus-off can neither keep nor send frames
+// queued before it: the frame in the hardware buffer is lost by the bus-off itself, and nothing
+// waits behind it. The SDK holds a pointer to `frame` and its buffer until the frame is done, so
+// the entry owns them. The port's own bookkeeping says when that is (`in_flight` and the gate
+// token), from the SDK's callbacks: the SDK's own idle signal (twai_node_transmit_wait_all_done) is
+// set late, through the timer task, and is not used. The queues are static (xQueueCreateStatic):
+// their control blocks and storage are here.
 struct TwaiPort {
   twai_node_handle_t node{nullptr};
   QueueHandle_t rx{nullptr};   // RxItem queue, config.rx_queue (at most kMaxRxFrames) deep
@@ -86,6 +89,7 @@ struct TwaiPort {
   std::array<uint8_t, sizeof(uint8_t)> gate_storage{};
   twai_frame_t frame{};
   std::array<uint8_t, kb::iface::kCanMaxDlc> data{};
+  uint32_t in_flight{0U};  // 1 from before twai_node_transmit until the frame is done or forgotten
   uint32_t recovering{0U}; // set before twai_node_recover, cleared by the state-change callback
   uint32_t tx_failed{0U};  // transmit-done callbacks with is_tx_success false
   uint32_t rx_missed{0U};  // received frames dropped because the receive queue was full
@@ -102,7 +106,7 @@ IRAM_ATTR std::array<TwaiPort, SOC_TWAI_CONTROLLER_NUM>& TwaiPorts() noexcept {
 [[nodiscard]] [[gnu::always_inline]] inline TwaiPort* PortOf(twai_node_handle_t node) noexcept {
   TwaiPort* found = nullptr;
   for (TwaiPort& port : TwaiPorts()) {
-    if ((found == nullptr) && (port.node == node)) {
+    if ((found == nullptr) && (__atomic_load_n(&port.node, __ATOMIC_RELAXED) == node)) {
       found = &port;
     }
   }
@@ -159,40 +163,58 @@ IRAM_ATTR bool OnRxDone(twai_node_handle_t node, const twai_rx_done_event_data_t
   return woken == pdTRUE;
 }
 
-// Interrupt: the frame left the SDK (sent, or failed for good). Count a failure. A frame lost by a
-// bus-off never gets here: nothing depends on it (TwaiSend).
+// Interrupt: the frame left the SDK (sent, or failed for good). Count a failure and give the turn
+// back (the gate token), once. A frame lost by a bus-off gets here never; OnStateChange covers it.
 IRAM_ATTR bool OnTxDone(twai_node_handle_t node, const twai_tx_done_event_data_t* edata,
                         void* user_ctx) {
   static_cast<void>(user_ctx);
   TwaiPort* const port = PortOf(node);
-  if ((port != nullptr) && !edata->is_tx_success) {
-    CountUp(port->tx_failed);
+  BaseType_t woken = pdFALSE;
+  if (port != nullptr) {
+    if (!edata->is_tx_success) {
+      CountUp(port->tx_failed);
+    }
+    if (__atomic_exchange_n(&port->in_flight, 0U, __ATOMIC_ACQ_REL) != 0U) {
+      const uint8_t token = 0U;
+      static_cast<void>(xQueueSendFromISR(port->gate, &token, &woken));
+    }
   }
-  return false;
+  return woken == pdTRUE;
 }
 
-// Interrupt: the node left bus-off, so a recovery that was running is over.
+// Interrupt: the node left bus-off, so a recovery that was running is over, and the SDK has
+// forgotten the frame that was in the hardware buffer (no transmit-done for it): the turn comes
+// back here. This runs before the SDK starts its transmit queue, which is empty (one frame at a
+// time), so nothing is sent from the frame's storage after this.
 IRAM_ATTR bool OnStateChange(twai_node_handle_t node, const twai_state_change_event_data_t* edata,
                              void* user_ctx) {
   static_cast<void>(user_ctx);
   TwaiPort* const port = PortOf(node);
-  if ((port != nullptr) && (edata->new_sta != TWAI_ERROR_BUS_OFF)) {
+  BaseType_t woken = pdFALSE;
+  if ((port != nullptr) && (edata->old_sta == TWAI_ERROR_BUS_OFF) &&
+      (edata->new_sta != TWAI_ERROR_BUS_OFF)) {
     FlagPut(port->recovering, 0U);
+    if (__atomic_exchange_n(&port->in_flight, 0U, __ATOMIC_ACQ_REL) != 0U) {
+      const uint8_t token = 0U;
+      static_cast<void>(xQueueSendFromISR(port->gate, &token, &woken));
+    }
   }
-  return false;
+  return woken == pdTRUE;
 }
 
 // Everything TwaiOpen made after the node. The queues are static: deleting one only retires it.
 void PortFree(TwaiPort& port) noexcept {
+  __atomic_store_n(&port.node, nullptr, __ATOMIC_RELAXED); // first: no callback finds the entry
   if (port.rx != nullptr) {
     vQueueDelete(port.rx);
   }
   if (port.gate != nullptr) {
     vQueueDelete(port.gate);
   }
-  port.node = nullptr;
+  __atomic_store_n(&port.node, nullptr, __ATOMIC_RELAXED);
   port.rx = nullptr;
   port.gate = nullptr;
+  FlagPut(port.in_flight, 0U);
   FlagPut(port.recovering, 0U);
   FlagPut(port.tx_failed, 0U); // the counts start again at the next open, as the v5 driver's did
   FlagPut(port.rx_missed, 0U);
@@ -342,44 +364,44 @@ int32_t TwaiClose(uint8_t controller) noexcept {
   return err;
 }
 
-// With the gate held: wait until the SDK is done with the frame before (at most `left_ms`), then
-// fill the port's one frame from the caller's and hand it over.
-[[nodiscard]] esp_err_t WaitAndHandOver(TwaiPort& port, const kb::iface::CanFrame& frame,
-                                        uint32_t left_ms) noexcept {
-  esp_err_t err = twai_node_transmit_wait_all_done(port.node, static_cast<int>(left_ms));
-  if (err == ESP_ERR_TIMEOUT) {
-    // A bus-off while waiting leaves the frame in the hardware buffer until a recovery.
-    twai_node_status_t status{};
-    static_cast<void>(twai_node_get_info(port.node, &status, nullptr));
-    err = (status.state == TWAI_ERROR_BUS_OFF) ? ESP_ERR_INVALID_STATE : ESP_ERR_TIMEOUT;
+// With the turn (the gate token) held, the SDK is done with the frame before: fill the port's one
+// frame from the caller's and hand it over. Marked in flight before the call (the done callback may
+// run at once). The turn comes back from a callback, or here when the SDK refused the frame.
+[[nodiscard]] esp_err_t HandOver(TwaiPort& port, const kb::iface::CanFrame& frame) noexcept {
+  port.frame = twai_frame_t{};
+  port.frame.header.id = frame.id;
+  port.frame.header.dlc = frame.dlc;
+  port.frame.header.ide = frame.extended ? 1U : 0U;
+  port.frame.header.rtr = frame.remote ? 1U : 0U;
+  port.data = frame.data;
+  if (!frame.remote && (frame.dlc != 0U)) {
+    port.frame.buffer = port.data.data();
+    port.frame.buffer_len = frame.dlc;
   }
-  if (err == ESP_OK) {
-    port.frame = twai_frame_t{};
-    port.frame.header.id = frame.id;
-    port.frame.header.dlc = frame.dlc;
-    port.frame.header.ide = frame.extended ? 1U : 0U;
-    port.frame.header.rtr = frame.remote ? 1U : 0U;
-    port.data = frame.data;
-    if (!frame.remote && (frame.dlc != 0U)) {
-      port.frame.buffer = port.data.data();
-      port.frame.buffer_len = frame.dlc;
-    }
-    // Timeout 0: the SDK is idle, so the frame goes straight to the hardware.
-    err = twai_node_transmit(port.node, &port.frame, 0);
+  FlagPut(port.in_flight, 1U);
+  // Timeout 0: the SDK is idle, so the frame goes straight to the hardware and never waits for
+  // queue space (a wait here could block for ever).
+  const esp_err_t err = twai_node_transmit(port.node, &port.frame, 0);
+  if (err != ESP_OK) {
+    FlagPut(port.in_flight, 0U);
+    const uint8_t token = 0U;
+    static_cast<void>(xQueueSend(port.gate, &token, 0U));
   }
   return err;
 }
 
 // One frame at a time. The v5.5 driver emptied its transmit queue when a bus-off recovery began,
-// so a setpoint or an enable queued before a fault was never sent after it. The v6 SDK keeps its
+// so a setpoint or an enable queued before a bus-off was never sent after it. The v6 SDK keeps its
 // queue and sends it when the node is back, and has no call to empty it. So the port never lets a
-// frame wait in the SDK: it takes the gate, waits until the SDK has finished the frame before,
-// and only then hands over the next. A bus-off then leaves nothing behind but the frame in the
-// hardware buffer, which the SDK drops (no callback, so nothing here counts on one).
+// frame wait in the SDK: Send takes the gate token (the port's own queue, the caller's timeout
+// rounded up), which comes back only when the SDK is done with the previous frame (its
+// transmit-done callback) or has forgotten it (a bus-off ended), and only then hands the frame
+// over. A bus-off then leaves nothing behind but the frame in the hardware buffer, which the SDK
+// drops. A frame that is never acknowledged retries until the bus returns (as on v5.5), and every
+// Send meanwhile times out.
 int32_t TwaiSend(uint8_t controller, const kb::iface::CanFrame& frame,
                  uint32_t timeout_ms) noexcept {
   TwaiPort& port = TwaiPorts()[controller];
-  const uint64_t start_us = NowUs();
   twai_node_status_t status{};
   esp_err_t err = twai_node_get_info(port.node, &status, nullptr);
   // A bus-off node refuses at once, as the v5 driver did.
@@ -390,14 +412,12 @@ int32_t TwaiSend(uint8_t controller, const kb::iface::CanFrame& frame,
   const bool taken =
       (err == ESP_OK) && (xQueueReceive(port.gate, &token, TicksCeil(timeout_ms)) == pdTRUE);
   if ((err == ESP_OK) && !taken) {
-    err = ESP_ERR_TIMEOUT; // another Send is between its wait and its hand-over
+    // A bus-off while waiting keeps the turn until the recovery: say so, not Timeout.
+    static_cast<void>(twai_node_get_info(port.node, &status, nullptr));
+    err = (status.state == TWAI_ERROR_BUS_OFF) ? ESP_ERR_INVALID_STATE : ESP_ERR_TIMEOUT;
   }
   if (taken) {
-    const uint64_t spent_ms = (NowUs() - start_us) / kMsPerSecond;
-    const uint32_t left_ms =
-        (spent_ms < timeout_ms) ? static_cast<uint32_t>(timeout_ms - spent_ms) : 0U;
-    err = WaitAndHandOver(port, frame, left_ms);
-    static_cast<void>(xQueueSend(port.gate, &token, 0U)); // the next Send waits for this frame
+    err = HandOver(port, frame);
   }
   return err;
 }

@@ -4,7 +4,9 @@
  * API `twai_*_v2`; ESP-IDF v6 `esp_twai` node API, docs/peripherals/can.md "ESP-IDF 6" for the
  * differences), which satisfies `kb::iface::CanBus`. Classic CAN 2.0A/B frames.
  *
- * Send() waits at most its timeout for a slot in the SDK transmit queue; Receive() waits at most
+ * Send() waits at most its timeout for the controller to take a frame (ESP-IDF 5.5: a slot in the
+ * driver's transmit queue; ESP-IDF 6: the controller holds one frame, so a Send right after another
+ * returns `Timeout` until that frame is done, see docs/peripherals/can.md); Receive() waits at most
  * its timeout for a frame in the receive queue (every timeout capped at kMaxTimeout). The SDK
  * queues are safe to use from several tasks, so Send() and Receive() take no lock of their own;
  * they are counted while they run, and Release() first refuses new calls, then waits (at most
@@ -15,8 +17,8 @@
  *
  * | Result | Meaning |
  * | --- | --- |
- * | `Ok` | Queued (Send) or taken (Receive) |
- * | `Timeout` | No transmit slot or no frame within the timeout |
+ * | `Ok` | Handed to the controller (Send) or taken (Receive) |
+ * | `Timeout` | The controller did not take the frame, or no frame arrived, within the timeout |
  * | `BusError` | Bus-off or the controller is not running. Detail: the esp_err_t |
  * | `InvalidArgument` | dlc above 8, an identifier too wide, or a bit rate without a timing |
  * | `Unsupported` | The chip has no TWAI controller (or not this one) |

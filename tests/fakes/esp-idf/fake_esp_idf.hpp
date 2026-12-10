@@ -203,6 +203,15 @@ void TwaiUserContext(void* context);
 /** @brief Frames as the hardware started them: a frame in an idle node at once, a queued one when
  *         the one before it is done or, after a bus-off, when the recovery ends. */
 [[nodiscard]] const std::vector<TwaiSentFrame>& TwaiWire();
+/** @brief twai_node_transmit_wait_all_done answers OK although frames are still held (the SDK's
+ *         idle bit is set late, through the timer task). The port must not depend on it. */
+void TwaiLateIdle(bool on);
+/** @brief The timeout argument of the last twai_node_transmit (-99 before any). */
+[[nodiscard]] int TwaiLastTransmitTimeout();
+/** @brief The frame at the front of the SDK queue as it reads now (the hardware reads it live). */
+[[nodiscard]] TwaiSentFrame TwaiHeld();
+/** @brief The tick count of the last receive on a queue the port made (xQueueReceive). */
+[[nodiscard]] uint32_t QueueLastTicks();
 [[nodiscard]] int TwaiRetryCount();
 [[nodiscard]] int TwaiInterruptPriority();
 [[nodiscard]] int TwaiTxPin();
