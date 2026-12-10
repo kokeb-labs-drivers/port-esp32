@@ -196,9 +196,10 @@ void NvsCapacityBytes(std::size_t bytes);
 /**
  * @brief The power fails after `transitions` more flash transitions. A write of a changed blob has
  * three (new chunks, index switch, removal of the old), an erase two (index removed, chunks
- * erased), the first open for writing of a namespace one. A step cut short is dropped when NVS
- * starts again, so the state after the cut is the state after the last whole transition. The call
- * that is cut returns ESP_FAIL; every later call says NOT_INITIALIZED until NvsReboot().
+ * erased), the first open for writing of a namespace one, a new u8 entry one, an erased u8 entry
+ * one. A step cut short is dropped when NVS starts again, so the state after the cut is the state
+ * after the last whole transition. The call that is cut returns ESP_FAIL; every later call says
+ * NOT_INITIALIZED until NvsReboot().
  */
 void NvsCutAfter(uint32_t transitions);
 /** @brief Power back and NVS started again: no handle is open, the stored records stay. */
@@ -213,12 +214,27 @@ void NvsPut(const char* name_space, const char* key, std::span<const uint8_t> by
 [[nodiscard]] bool NvsHas(const char* name_space, const char* key);
 [[nodiscard]] std::vector<uint8_t> NvsGet(const char* name_space, const char* key);
 [[nodiscard]] bool NvsNamespaceExists(const char* name_space);
-/** @brief The data check of the blob fails when it is read: the read removes the entry and says
- * NOT_FOUND, as nvs_page.cpp does. */
+/**
+ * @brief The data check of the blob fails when it is read. As ESP-IDF v5.5.6 does: the first data
+ * read erases the chunk and says NOT_FOUND, the index item stays (a size query still answers); the
+ * second data read removes the blob and says ESP_FAIL (an assert with
+ * CONFIG_NVS_ASSERT_ERROR_CHECK=y); a start of NVS removes an index without its data; after either
+ * the key reads NOT_FOUND.
+ */
 void NvsDamage(const char* name_space, const char* key);
 /** @brief The next changed nvs_set_blob returns OK and stores the data with its first byte inverted
  * (a write the flash lost without saying so). */
 void NvsFlipNextSet();
+/** @brief The next data read of a blob says OK and gives one byte less than the record has (a
+ * driver that returns a short length without an error). */
+void NvsShortNextRead();
+/** @brief Stores a u8 entry without a transition (the marker of an earlier firmware, or another
+ * type under a key of the store). */
+void NvsPutU8(const char* name_space, const char* key, uint8_t value);
+/** @brief The entry `key` is a u8. */
+[[nodiscard]] bool NvsIsU8(const char* name_space, const char* key);
+/** @brief Removes an entry without a transition (a record the flash lost). */
+void NvsRemove(const char* name_space, const char* key);
 
 // --- log
 // ----------------------------------------------------------------------------------------------

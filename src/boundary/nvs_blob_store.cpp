@@ -86,6 +86,24 @@ int32_t NvsOpenWrite(const char* partition, const char* name_space, NvsHandle& h
   return err;
 }
 
+int32_t NvsMarkerGet(const char* partition, const char* name_space, const char* key,
+                     uint8_t& value) noexcept {
+  nvs_handle_t handle = 0U;
+  auto err =
+      static_cast<int32_t>(nvs_open_from_partition(partition, name_space, NVS_READONLY, &handle));
+  if (err == ESP_OK) {
+    uint8_t stored = 0U;
+    err = static_cast<int32_t>(nvs_get_u8(handle, key, &stored));
+    nvs_close(handle);
+    value = stored;
+  }
+  return err;
+}
+
+int32_t NvsSetMarker(NvsHandle handle, const char* key, uint8_t value) noexcept {
+  return static_cast<int32_t>(nvs_set_u8(handle, key, value));
+}
+
 int32_t NvsSetBlob(NvsHandle handle, const char* key, std::span<const uint8_t> data) noexcept {
   const uint8_t* bytes = data.empty() ? &kNoBytes : data.data();
   return static_cast<int32_t>(nvs_set_blob(handle, key, bytes, data.size()));

@@ -24,7 +24,9 @@ struct AlwaysOpenGate {
   }
 };
 
-// One record that survives a reset, kept through the port's BlobStore: a boot counter.
+// One record that survives a reset, kept through the port's BlobStore: a boot counter. The self test writes
+// on every boot, which is fine for a demonstration and wrong for a product: write on change (a counter that
+// changes at every boot wears the flash and keeps the cores waiting for it).
 void NvsRecord(const char* tag) {
   const esp_err_t init = nvs_flash_init(); // the application's call, not the port's
   if (init != ESP_OK) {

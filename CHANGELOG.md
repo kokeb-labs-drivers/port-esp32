@@ -9,16 +9,21 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 - `NvsBlobStore` (`nvs_blob_store.hpp`, docs/peripherals/nvs-blob-store.md): records that survive a reset in the
   ESP-IDF non-volatile storage, as `kb::iface::BlobStore` (kb-core ADR-0042). One NVS blob per key (NVS key `k` and
-  four hex digits) in one namespace of one partition, the record bytes as given; a static table of keys with their
-  capacities and a static read-back buffer, no heap, no exceptions, no wait of its own. `Write` and `Erase` ask the
-  caller's `WriteGate` before the NVS write and again before `nvs_commit`, read the result back, and leave the
-  old record or the new one after a power cut at any instant (NVS's versioned blobs; no second copy of the port's
-  own, and the page says why). Every NVS error code is mapped (`MapNvsErr()`): a missing key is `Empty`, damaged data
-  `CrcMismatch`, no room `Full`, NVS not initialised `NotReady`. `nvs_flash_init()` stays the application's call.
-  Host tests over a fake of NVS that models its blob versions and power cuts: a cut at every flash transition of a
-  write and an erase, the gate asks, size limits, a damaged blob, NVS not initialised, a full partition, every NVS
-  error at every step, and the kb-core `BlobStore` scenario run on this store and on `FakeBlobStore`. The self-test
-  example keeps a boot counter in it. `nvs_flash` is a required component.
+  four hex digits) and one marker entry per written key (`m` and the same digits, a u8) in one namespace of one
+  partition, the record bytes as given; a static table of keys with their capacities and a static read-back buffer,
+  no heap, no exceptions, no wait of its own. `Write` and `Erase` ask the caller's `WriteGate` once, before the NVS
+  calls (a shut gate changes nothing; `nvs_commit` writes nothing in v5.5.6 and v6.1.1 and is not asked again),
+  read the result back, and leave the old record or the new one after a power cut at any instant (NVS's
+  versioned blobs, argued from its source; no second copy of the port's own, and the page says why). The marker
+  is set before the first blob write and erased after the blob, so a key whose record was written and is gone
+  reads `CrcMismatch`, never `Empty` ("never written"): a HAL refuses to energise on both. Every NVS error code is
+  mapped (`MapNvsErr()`): damaged data `CrcMismatch`, no room `Full`, NVS not initialised `NotReady`, a second
+  read of a damaged blob `Fault` (`ESP_FAIL`). `nvs_flash_init()` stays the application's call. Host tests over a
+  fake of NVS that models its blob versions, its handling of damaged data and power cuts: the state after a cut
+  at every flash transition of a write and an erase, the gate ask, size limits, the marker, a damaged blob, NVS
+  not initialised, a full partition, every NVS error at every step, and the kb-core `BlobStore` scenario run on
+  this store and on `FakeBlobStore`. The self-test example keeps a boot counter in it. `nvs_flash` is a required
+  component.
 - `Watchdog` (`watchdog.hpp`, docs/peripherals/watchdog-system.md): the ESP-IDF task watchdog as `kb::iface::Watchdog`.
   `Arm()` sets the timeout (panic on a missed kick) and subscribes the calling task, `Kick()` is refused and counted
   before a successful `Arm()` (nothing is called) and from a task the TWDT does not watch; the armed phase and window

@@ -2,13 +2,22 @@
 
 `kb::port::esp32::NvsBlobStore` keeps small records that survive a reset in the ESP-IDF non-volatile storage
 (NVS) and is a `kb::iface::BlobStore` (kb-core ADR-0042): `Read`, `Write` and `Erase` by a 16-bit key, a write gate
-the caller supplies, and a power cut at any instant that leaves the old record or the new one.
+the caller supplies, and a record that a reader finds as the old one or the new one after a power cut at any
+instant. A key whose record was written and is gone reads `CrcMismatch`, never `Empty`.
 
-!!! warning "Not yet run on a chip"
-    The logic and the boundary file pass the host tests over a fake of NVS that models ESP-IDF v5.5's
-    `nvs_storage.cpp` (see "What is not verified"), and the boundary file compiles against the real `nvs.h` of
-    ESP-IDF v5.5.6 and v6.1.1 as part of the example build. A power cut on a chip, and the time of a write on a
-    chip, are the integrator's measurements.
+!!! warning "Not yet run on a chip; power-cut safety is argued, not tested"
+    The logic and the boundary file pass the host tests over a fake of NVS (see "What is not verified"). The fake
+    reproduces what the NVS source says happens after a cut; it does not show that NVS does it. That claim rests on
+    the reading of ESP-IDF v5.5.6 `components/nvs_flash/src` in "Power cut", and on an on-chip power-cut check that
+    is still to be run (the bring-up list under "What is not verified"). The boundary file compiles against the
+    real `nvs.h` of ESP-IDF v5.5.6 as part of the example build; v6.1.1 is informational.
+
+!!! danger "Empty and CrcMismatch both mean: refuse to energise, never use defaults"
+    A HAL that owns a store must treat both `Empty` (never written) and `CrcMismatch` (written and lost) as "there is
+    no valid record": refuse to start the output stage until the record is provisioned again, and never fall back
+    to built-in defaults for anything that protects the hardware (limits, currents, motor data). The two answers
+    differ only in what to tell the operator: `Empty` is a unit that was never set up, `CrcMismatch` is a unit that
+    lost its setup. This is a rule the HAL must honour; the port cannot enforce it.
 
 ## Use
 
@@ -32,25 +41,31 @@ const kb::Status s = store.Write(1U, record, kb::iface::WriteGateRef{DriveIdleGa
 | Call | What |
 | --- | --- |
 | `Read(key, out)` | Copies the record of `key` into `out`; the value is its length |
-| `Write(key, data, gate)` | Gate, store, gate, commit, read back |
-| `Erase(key, gate)` | Gate, then (when the key exists) the same steps with `nvs_erase_key`; a key with no record is `Ok` |
+| `Write(key, data, gate)` | Gate (once), marker, blob, commit, read back |
+| `Erase(key, gate)` | Gate (once), then (when the blob or the marker exists) blob, marker, commit, read back; a key with neither is `Ok` |
 | `Capacity(key)` | The largest record of `key`, from the table; 0 for a key that is not in it |
 | `Ready()`, `LastError()` | Whether the configuration passed `NvsBlobConfigValid()`; the last outcome with the `esp_err_t` |
 
 | Result | Read | Write, Erase |
 | --- | --- | --- |
 | `Ok` | The record is in `out` (it may be 0 bytes) | Stored (or removed) and read back |
-| `Empty` | No record: NVS has no such key or no such namespace | - |
-| `CrcMismatch` | NVS has the key but could not give its data back intact (see "A lost record") | - |
+| `Empty` | Never written: NVS has neither the blob nor the marker of the key (or no such namespace) | - |
+| `CrcMismatch` | Written and lost: the marker is set and the blob is missing, or NVS has the blob but could not give its data back intact (see "A lost record") | - |
 | `OutOfRange` | `out` is shorter than the record; nothing is copied | `data` is longer than `Capacity(key)`; nothing was done |
 | `InvalidArgument` | The table has no `key` | The table has no `key` |
-| `NotPermitted` | - | The gate was shut at one of its two asks |
+| `NotPermitted` | - | The gate was shut at its ask; nothing was touched |
 | `NotReady` | The configuration is invalid, or NVS is not initialised | As Read |
 | `Full` | - | NVS has no room for the new version; the old record stays |
 | other | NVS or the flash driver failed (`LastError().Detail()` is the `esp_err_t`) | As Read; a read back that differs is `Fault` |
 
 One owner context calls the store, as the contract says; it takes no lock of its own (NVS has its own inside each
-call). Never from an interrupt or from a real-time context.
+call). That includes two `NvsBlobStore` objects over the same namespace (their markers and blobs would be the same
+entries) and over the same `scratch` span (the read back of one would overwrite the other's): give each store its own
+namespace and its own buffer, and call them from one context. Never from an interrupt or from a real-time context.
+
+`Read` can write flash: when NVS finds the data of a blob damaged, the read erases the chunk (and a second read
+removes the blob). Call `Read` at boot or when the drive is idle, as for a write, not from a path that must not
+stall for a flash write.
 
 ## What is stored
 
@@ -60,7 +75,8 @@ call). Never from an interrupt or from a real-time context.
 | Namespace | `NvsBlobStoreConfig::name_space`, 1 to 15 characters, one namespace per store. It is created by the first write |
 | NVS key | `k` and the four lower-case hex digits of the `BlobKey`: key 1 is `k0001`, 0xAB is `k00ab` (5 characters, under NVS's 15) |
 | Value | One NVS blob holding the record bytes exactly as given. The port adds no header: NVS checks every item with its own CRC-32, and the HAL's record carries its own layout tag and CRC |
-| Largest record | `kNvsRecordMaxBytes` = 4000 bytes, the data area of one NVS page (125 entries of 32 bytes), so a record never spans pages; each key's own limit is its `capacity` |
+| Marker | A second NVS entry per key, `m` and the same four digits (`m0001`), a u8 of value 1 (`nvs_set_u8`), one 32-byte entry. It says "a record was written under this key". Set before the first blob write of the key (a write of a key that already has it writes nothing), erased after the blob by `Erase`. It is the port's, not the application's: do not write the `m...` keys |
+| Largest record | `kNvsRecordMaxBytes` = 4000 bytes, the data area of one NVS page (125 entries of 32 bytes); each key's own limit is its `capacity`. NVS may split a record of more than about 400 bytes over two pages (chunks); that costs a little time and changes nothing in what a reader sees |
 
 Everything is static. The table of keys (`NvsBlobEntry`) and the read-back buffer (`scratch`, as long as the largest
 capacity) belong to the application and outlive the store; the port allocates nothing, throws nothing and waits for
@@ -73,67 +89,97 @@ largest capacity. A store with an invalid configuration answers `NotReady` to ev
 
 ## The gate
 
-The contract's promise is that the gate is asked before every step that can stall the core. NVS has two such
-points in a write, and the port asks at both:
+The contract's promise is that the gate is asked before every step that can stall the core. The port asks **once**,
+after its own checks (key in the table, size within the capacity) and before anything is opened or written:
 
-| Step | Gate asked | What can stall |
+| After the ask | What can stall | Gate asked again |
 | --- | --- | --- |
-| 1 | Before `nvs_open_from_partition` (read-write) and `nvs_set_blob` or `nvs_erase_key` | The flash writes of the new entry, the first-time creation of the namespace, and the page erase NVS does when it needs a free page |
-| 2 | Before `nvs_commit` | Nothing in ESP-IDF v5.5 (`NVSHandleSimple::commit()` returns `ESP_OK` without I/O), but the API says an implementation may write at commit, and ADR-0042 asks for the second ask |
+| `nvs_open_from_partition` (read-write), `nvs_set_u8`, `nvs_set_blob` (or `nvs_erase_key` twice) | The flash writes of the marker and of the new entry, the first-time creation of the namespace, and the page erase NVS does when it needs a free page | No |
+| `nvs_commit` | Nothing: `NVSHandleSimple::commit()` returns `ESP_OK` without I/O in ESP-IDF v5.5.6 (`nvs_handle_simple.cpp:101`) and in v6.1.1 (`nvs_handle_simple.cpp:109`) | No |
 
-A shut gate at step 1 changes nothing (no SDK call is made). Reads never ask. `Erase` of a key with no record asks
-once (step 1) and stops. The ask count is `Write` 2, `Erase` 2 (1 when there is nothing to erase).
+A shut gate changes nothing: no SDK call is made, so the old record and the marker stay, and the answer is
+`NotPermitted`. `Read` never asks. `Erase` of a key with no record asks once and stops (it only reads). The ask
+count is 1 for `Write` and for `Erase`.
 
-!!! note "A gate that shuts between the two asks"
-    On ESP-IDF v5.5 the entry is already in flash when `nvs_set_blob` returns, so a gate that shuts at step 2
-    returns `NotPermitted` with the new record stored (or, for `Erase`, the record removed). `Read` then gives the
-    new record, never a mix. The contract table says "the record from before stays"; for NVS that holds for a
-    gate shut at step 1 only. A caller treats `NotPermitted` as "not saved" and writes again when the gate opens;
-    the same bytes again write nothing.
+!!! note "ADR-0042 amended: no second ask before the commit"
+    ADR-0042 section 4 says `Write` asks the gate before `nvs_set_blob` and again before `nvs_commit`. A second
+    ask cannot do what an ask is for: `nvs_commit` writes nothing, and by then the entry is in flash, so a gate that
+    shut between the two asks left the new record stored while the call answered `NotPermitted`. The port asks once
+    and calls `nvs_commit` unasked; a shut gate then always keeps the old record, as the contract table says. The
+    sentence of ADR-0042 section 4 that this changes is listed in the change record for the port, and the ADR is
+    amended in kb-core.
 
 ## Power cut: what is relied on, and why there is no second copy
 
-Everything below is read from ESP-IDF v5.5.6 `components/nvs_flash/src` and is what the host model reproduces.
+Everything below is read from ESP-IDF v5.5.6 `components/nvs_flash/src` (line numbers are of that release) and is
+what the host model reproduces. It is an argument from the source, not a test result.
 
-1. `nvs_set_blob` writes a blob in three flash steps (`Storage::writeMultiPageBlob`, `Storage::writeItem`): the data
+1. `nvs_set_blob` writes a blob in three flash steps (`Storage::writeItem`, `nvs_storage.cpp:392`, which calls
+   `Storage::writeMultiPageBlob`, `:273`, at `:503` under the comment "Write the blob with new version"): the data
    chunks of the new version (a chunk range of the other of two versions, `VER_0` or `VER_1`), then the index item
-   (`BLOB_IDX`) that names that version, then the removal of the old version's index. A chunk or an item cut short
-   fails its CRC; NVS drops it when it starts (`Storage::populateBlobIndices`, `eraseMismatchedBlobIndexes` and
-   `eraseOrphanDataBlobs`: an index whose chunks are not all there is erased, chunks without an index are erased,
-   and where two indexes of one key exist, the source comment says, the duplicate detection of the page manager
-   removes the earlier one).
+   (`BLOB_IDX`) that names that version, then the removal of the old version's index (`:558`). A chunk or an item cut
+   short fails its CRC; NVS drops it when it starts: `Storage::init` erases blob indexes whose chunk count or data
+   length does not match (`eraseMismatchedBlobIndexes`, `nvs_storage.cpp:235`) and chunks that have no index
+   (`eraseOrphanDataBlobs`), and where two indexes of one key exist, the page manager's duplicate detection removes
+   the earlier one (`nvs_page.cpp:702-730`).
 2. So after a cut at any point a reader sees the old record (before the index item is whole) or the new one (after
    it), never a mix. `nvs_erase_key` is two steps (the index item marked erased, then the chunks): the record or
-   nothing.
-3. `nvs_commit` does no flash work in v5.5. The port still calls it, behind its own gate ask, because the API
-   documents it as the point where changes are certain to be written.
+   nothing. The marker is one item: it is there or not.
+3. `nvs_commit` does no flash work (`nvs_handle_simple.cpp:101`, v6.1.1 `:109`). The port calls it so that a future
+   NVS that does is covered, and does not depend on it.
+
+**The order of the marker.** `Write` sets the marker before the blob; `Erase` removes the blob before the marker. A
+cut between the two steps leaves the marker with the old blob (a write over a record: nothing changes), or the
+marker with no blob (a first write, or an erase): the key then reads `CrcMismatch`, "a record was on its way or was
+on its way out, and is not there". That is the safe side: a HAL refuses to energise on both `Empty` and
+`CrcMismatch`, and an `Erase` that runs again finishes the removal. The opposite order would let a cut leave a
+record with no marker, which a later rot would turn into `Empty`.
 
 **No second copy.** ADR-0042 specifies NVS directly for this port ("an NVS entry write is power safe"), and the
 steps above are a double buffer already: the old version stays in flash until the index of the new one is whole.
 A second record per key of the port's own would double the flash used and the wear for a copy that the same NVS
 code manages, and would add a format (a sequence number and a CRC of the port's own) to be versioned. The
 kb-core `TwoCopyBlobStore` is for raw flash, where nothing below it makes a write atomic; it is not used here.
-What a second copy would add is a fallback when NVS itself loses the newest record (below); that is the HAL's
-decision (it can keep two keys and a sequence number in its own record format, which the port's table supports) and
-is listed under "Open points".
+What a second copy would add is a fallback when NVS itself loses the newest record (below). That is a future
+decision, listed under "Open points": an alternate-key scheme (A/B keys, `k0001` and an alternate, with a sequence
+number in the record, `Write` alternating and `Read` taking the newer valid one) would give a fallback, at the cost
+of twice the flash and a record format.
 
 ### A lost record
 
 NVS gives no signal for a record that rotted. An item whose header fails its check is removed when NVS starts, and
-an item whose data fails its check is removed when it is read (`Page::readVariableLengthItemData` erases the entry
-and returns `ESP_ERR_NVS_NOT_FOUND`). The port maps this as follows:
+an item whose data fails its check is erased when it is read. In ESP-IDF v5.5.6 the sequence is:
 
-- The first `Read` after the data rotted: the size query succeeds (it reads no data), the data read finds the entry
-  gone: `CrcMismatch` with `Detail()` 0x1102.
-- Every later `Read`, and a record that was dropped at start-up: `Empty`, the same as "never written".
+1. The first data read of a blob with a damaged chunk: `Page::readVariableLengthItemData` (`nvs_page.cpp:281`) erases
+   the chunk and `nvs_get_blob` returns `ESP_ERR_NVS_NOT_FOUND`. The index item stays, so a size query still
+   succeeds. The port: `CrcMismatch`, `Detail()` 0x1102.
+2. A second data read in the same boot: `Storage::readMultiPageBlob` (`nvs_storage.cpp:663`) finds the index without
+   its chunk, erases the whole blob, and its length check (`:714`) returns `ESP_FAIL`. The port: `Fault`,
+   `Detail()` is `ESP_FAIL` (-1). **With `CONFIG_NVS_ASSERT_ERROR_CHECK=y` that check is an `assert`
+   and the system aborts** (`nvs_internal.h`); leave the option at its default (off) if a read after a loss must
+   not reset the chip, or read once per boot.
+3. After that, or after the next start of NVS (`Storage::init` removes the index without data), the blob is
+   gone.
 
-So the contract's difference between "never written" and "written and lost" holds for the first read only. A HAL
-that must report a lost record keeps a marker of its own (for example a write counter in a second key, or a flag in
-the application's other storage) and compares. The tests pin this behaviour so it is not mistaken for a bug.
+What the reader sees, with the marker:
 
-Other failures of NVS never turn into a record: a `Write` whose read back differs is `Fault`; `ESP_ERR_NVS_REMOVE_FAILED`
-(the new value is written, the old one could not be removed) is `Fault`, and a `Read` before the next start of NVS
-gives the old or the new record, each whole.
+| Situation | `Read` |
+| --- | --- |
+| Never written | `Empty` |
+| Written, intact | `Ok` |
+| Written, blob missing or its data lost (first read) | `CrcMismatch` |
+| Written, second read of a damaged blob in one boot | `Fault` (`ESP_FAIL`) |
+| Written, blob gone (every later read, and after a restart) | `CrcMismatch` (the marker stays until a `Write` or an `Erase`) |
+| A first `Write` that was cut short or did not fit (`Full`), before the blob was current | `CrcMismatch` |
+| Torn `Erase` (the blob gone, the marker left) | `CrcMismatch`; running `Erase` again makes it `Empty` |
+
+A record with no marker (stored by something else under the key) that goes bad is still lost without a trace: the
+first read says `CrcMismatch` and the rest `Empty`. The tests pin this so it is not mistaken for a bug; every
+record written through the port has a marker.
+
+Other failures of NVS never turn into a record: a `Write` whose read back differs is `Fault`;
+`ESP_ERR_NVS_REMOVE_FAILED` (the new value is written, the old one could not be removed) is `Fault`, and a `Read`
+before the next start of NVS gives the old or the new record, each whole.
 
 ## Error mapping
 
@@ -175,7 +221,12 @@ read after a good size query; "Write, Erase" is every step of a write or an eras
 How the answers arise:
 
 - **A missing key or namespace.** The size query opens the namespace read-only; a missing namespace and a missing
-  key are both `ESP_ERR_NVS_NOT_FOUND`: `Empty`. A read never creates the namespace.
+  key are both `ESP_ERR_NVS_NOT_FOUND`. The port then reads the marker (`nvs_get_u8`): not found is `Empty`, found
+  (or a marker of another type) is `CrcMismatch`, and any other error of that read is mapped by the general column
+  (its `esp_err_t` is `Detail()`). A read never creates the namespace.
+- **A marker that cannot be stored.** The marker is the first entry a `Write` stores. If the partition has no room
+  for it the answer is `Full` and nothing changed; if the blob then does not fit, the marker stays and the key reads
+  `CrcMismatch` until it is written or erased.
 - **A record that does not fit.** A stored record longer than the key's capacity is `CrcMismatch` (it is not a record
   of this table), one longer than `out` is `OutOfRange` (nothing copied), found by the size query before any data is
   read.
@@ -195,7 +246,8 @@ Estimates from the page layout, not measurements; check them against your flash 
 - An NVS page is one 4096-byte sector: a 32-byte header, a 32-byte entry table and 126 entries of 32 bytes. A blob
   of *n* bytes takes 1 + ceil(*n* / 32) entries and its index one more: a 252-byte record takes 10 entries, so a page
   holds about 12 writes, and about one sector is erased per 12 writes, spread by NVS over the pages of the
-  partition. With the default 24 KiB partition (6 pages, one kept free) and the typical endurance of 100,000 erase
+  partition. The marker is one more entry per key, written once (the first write of the key) and again only after
+  an erase: it adds no wear to the writes of a record that is overwritten. With the default 24 KiB partition (6 pages, one kept free) and the typical endurance of 100,000 erase
   cycles per sector, that is of the order of millions of writes if the record is the only user of the partition,
   far less if Wi-Fi calibration or other keys share it.
 - NVS writes nothing when the new value equals the stored one, so a periodic "save the same settings" costs no
@@ -209,27 +261,39 @@ Estimates from the page layout, not measurements; check them against your flash 
 
 ## Chips and SDK versions
 
-The code uses `nvs_open_from_partition`, `nvs_get_blob`, `nvs_set_blob`, `nvs_erase_key`, `nvs_commit` and
-`nvs_close`, the same in ESP-IDF v5.5 and v6.1. The `nvs_flash` component is a required component of
+The code uses `nvs_open_from_partition`, `nvs_get_blob`, `nvs_set_blob`, `nvs_get_u8`, `nvs_set_u8`,
+`nvs_erase_key`, `nvs_commit` and `nvs_close`, the same in ESP-IDF v5.5 and v6.1. The `nvs_flash` component is a required component of
 `kb_port_esp32`. Only the error name differs in the documentation: v6 reports a name or key that is too long as
 `ESP_ERR_NVS_KEY_TOO_LONG` where v5.x says `ESP_ERR_NVS_INVALID_NAME`; both are mapped to `InvalidArgument`. NVS
 encryption is the application's setup (`nvs_flash_secure_init`); the port neither needs nor changes it.
 
 ## What is not verified
 
-- A power cut on a chip. The host model of NVS (`tests/fakes/esp-idf/fake_esp_idf.cpp`) has the transitions above
-  and every cut point of them is tested, but the transitions are a reading of ESP-IDF's source, not a measurement.
-  The integrator's check: cut the supply during `Write` (a scope on the supply, a relay on a script) many times and
-  read the record at each start; each read is the old record or the new one.
+- **Power-cut safety is argued from the NVS source, not tested.** The host model of NVS
+  (`tests/fakes/esp-idf/fake_esp_idf.cpp`) has the flash transitions of "Power cut" and the tests cut at every one
+  of them, but the transitions are a reading of ESP-IDF v5.5.6's source, so the tests check the port's logic against
+  that reading, not NVS. The model also follows the reading for a damaged blob (first read `NOT_FOUND`, second
+  `ESP_FAIL`, gone after a restart).
+- **On-chip power-cut check (bring-up list).** Before the store holds a record that protects hardware: cut the
+  supply during `Write` (a relay on a script, a scope on the supply) a few hundred times at different instants,
+  including during the first write of a key, and read the record at each start. Each read must be the old record or
+  the new one (or, for a first write or an erase, `Empty` or `CrcMismatch`), never a mix and never an `Ok` with
+  other bytes. Repeat with an erase. Also read a record whose flash was damaged on purpose, on a build with
+  `CONFIG_NVS_ASSERT_ERROR_CHECK` off and on, to see the `ESP_FAIL` of the second read (and the abort).
 - The time of a write and of the stall on a chip, with NVS busy, near full, and when it garbage-collects.
-- That ESP-IDF v5.5.6's `NVSHandleSimple::commit()` stays a no-op: the port does not depend on it, but the "gate
-  between the two asks" note above does.
+- That `NVSHandleSimple::commit()` stays a no-op in later ESP-IDF releases: the port does not depend on it (it calls
+  `nvs_commit` without a gate ask because it writes nothing in v5.5.6 and v6.1.1; a release where it writes would
+  need the ask back, which is why the point is listed).
 - ESP-IDF's NVS behaviours the model leaves out: wear levelling across pages, the garbage collector's timing,
   encrypted partitions, partitions with several namespaces under the entry limit
   (`ESP_ERR_NVS_NOT_ENOUGH_SPACE` also covers the limit on namespaces).
 
 ## Open points
 
-- A fallback to an older record when NVS drops the newest (a second key per record, with a sequence number) is not
-  implemented; see "No second copy". It would belong in the port only by a decision on ADR-0042.
-- The contract says "the record from before stays" for any shut gate; for NVS that is true at the first ask only.
+- A fallback to an older record when NVS drops the newest is not implemented. The option is an alternate-key scheme
+  (two keys per record, a sequence number in the record, `Write` alternating, `Read` taking the newer valid one),
+  at the cost of twice the flash and a record format; see "No second copy". It would belong in the port only by a
+  decision on ADR-0042.
+- ADR-0042 section 4 (the second gate ask) is amended by this port's single ask; see "The gate".
+- A first `Write` that does not fit leaves the marker, so the key reads `CrcMismatch` rather than `Empty`. Clearing
+  it again would be a flash write after a failure; the safe answer was kept.

@@ -1,8 +1,10 @@
 // NvsBlobStore over the fake NVS (a model of nvs_storage.cpp with power cuts): the contract's
-// result table, the gate asks, a power cut at every flash transition of a write and an erase, size
-// limits, a damaged blob, NVS not initialised, a full partition, every NVS error code, and the
-// kb-core BlobStore scenario run on this store and on the host FakeBlobStore. Test code.
-// SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// result table, the one gate ask, the marker that tells "never written" from "written and lost",
+// the state after a power cut at every flash transition of a write and an erase (the fake models
+// what NVS does after a cut; that NVS really does it is argued from its source in the docs page,
+// not tested here), size limits, a damaged blob, NVS not initialised, a full partition, every NVS
+// error code, and the kb-core BlobStore scenario run on this store and on the host FakeBlobStore.
+// Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -111,6 +113,8 @@ KB_TEST("nvs blob store: a record round trips under the key name and the namespa
   KB_CHECK(fake::NvsHas(kSpace, "k0001"));
   KB_CHECK(fake::NvsGet(kSpace, "k0001") ==
            std::vector<uint8_t>(record.begin(), record.end())); // the bytes as given, no header
+  KB_CHECK(fake::NvsIsU8(kSpace, "m0001")); // the marker of the key, set with the first write
+  KB_CHECK(!fake::NvsHas(kSpace, "m0002"));
   KB_CHECK(ReadIs(rig.store, 1U, record));
   const auto bigger = Record<kBig>(0x5C);
   KB_CHECK_EQ(rig.store.Write(0x00ABU, bigger, kb::iface::WriteGateRef{gate}), Status::Ok);
@@ -124,6 +128,7 @@ KB_TEST("nvs blob store: a record round trips under the key name and the namespa
   KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{gate}), Status::Ok);
   KB_CHECK_EQ(ReadStatus(rig.store, 1U), Status::Empty);
   KB_CHECK(!fake::NvsHas(kSpace, "k0001"));
+  KB_CHECK(!fake::NvsHas(kSpace, "m0001")); // the marker goes with the record
   KB_CHECK(ReadIs(rig.store, 0x00ABU, bigger));
   const uint32_t before = Writes();
   KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{gate}), Status::Ok); // nothing there
@@ -136,6 +141,8 @@ KB_TEST("nvs blob store: key names are k and four lower-case hex digits") {
   KB_CHECK_EQ(std::strcmp(esp::NvsBlobStore::KeyName(1U).data(), "k0001"), 0);
   KB_CHECK_EQ(std::strcmp(esp::NvsBlobStore::KeyName(0xABCDU).data(), "kabcd"), 0);
   KB_CHECK_EQ(std::strcmp(esp::NvsBlobStore::KeyName(0xFFFFU).data(), "kffff"), 0);
+  KB_CHECK_EQ(std::strcmp(esp::NvsBlobStore::MarkerName(1U).data(), "m0001"), 0);
+  KB_CHECK_EQ(std::strcmp(esp::NvsBlobStore::MarkerName(0xABCDU).data(), "mabcd"), 0);
   KB_CHECK_EQ(std::strlen(esp::NvsBlobStore::KeyName(0xFFFFU).data()),
               static_cast<std::size_t>(5U)); // under NVS_KEY_NAME_MAX_SIZE
 }
@@ -226,47 +233,53 @@ KB_TEST("nvs blob store: an invalid configuration answers NotReady and calls not
   KB_CHECK_EQ(fake::Calls("nvs_open_from_partition"), 0U);
 }
 
-KB_TEST("nvs blob store: the gate is asked before the write and before the commit") {
+KB_TEST("nvs blob store: the gate is asked once, before anything is opened or written") {
   Fresh();
   Rig rig;
   const auto first = Record<40>(0x10);
   const auto second = Record<60>(0x20);
   const FakeWriteGate gate{true};
   KB_CHECK_EQ(rig.store.Write(1U, first, kb::iface::WriteGateRef{gate}), Status::Ok);
-  KB_CHECK_EQ(gate.Asks(), 2U); // before nvs_set_blob, before nvs_commit
+  KB_CHECK_EQ(gate.Asks(), 1U); // one ask for the whole write, nvs_commit included
   const FakeWriteGate erase_gate{true};
   KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{erase_gate}), Status::Ok);
-  KB_CHECK_EQ(erase_gate.Asks(), 2U);
+  KB_CHECK_EQ(erase_gate.Asks(), 1U);
   const FakeWriteGate absent_gate{true};
   KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{absent_gate}), Status::Ok);
-  KB_CHECK_EQ(absent_gate.Asks(), 1U); // nothing to stall for after the first ask
+  KB_CHECK_EQ(absent_gate.Asks(), 1U); // nothing to stall for after the ask
   KB_CHECK_EQ(rig.store.Write(1U, first, kb::iface::WriteGateRef{gate}), Status::Ok);
 
-  // Shut at the first ask: nothing is called, the old record stays.
+  // Shut: nothing is called, the old record stays, the marker too.
   const FakeWriteGate shut{false};
   const uint32_t opens = fake::Calls("nvs_open_from_partition");
+  const uint32_t transitions = fake::NvsTransitions();
   KB_CHECK_EQ(rig.store.Write(1U, second, kb::iface::WriteGateRef{shut}), Status::NotPermitted);
   KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{shut}), Status::NotPermitted);
   KB_CHECK_EQ(shut.Asks(), 2U);
   KB_CHECK_EQ(fake::Calls("nvs_open_from_partition"), opens);
+  KB_CHECK_EQ(fake::NvsTransitions(), transitions);
   KB_CHECK(ReadIs(rig.store, 1U, first));
+  KB_CHECK(fake::NvsHas(kSpace, "m0001"));
 
-  // Shut between the write and the commit: NotPermitted, nvs_commit is not called, the handle is
-  // closed, and the record is the new one (NVS has it in flash already), never a mix.
+  // A gate that shuts after its first answer cannot stop the call half way: it is not asked again,
+  // and nvs_commit runs.
   FakeWriteGate closing{true};
   closing.ShutAfter(1U);
   const uint32_t commits = fake::Calls("nvs_commit");
-  KB_CHECK_EQ(rig.store.Write(1U, second, kb::iface::WriteGateRef{closing}), Status::NotPermitted);
-  KB_CHECK_EQ(fake::Calls("nvs_commit"), commits);
-  KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
+  KB_CHECK_EQ(rig.store.Write(1U, second, kb::iface::WriteGateRef{closing}), Status::Ok);
+  KB_CHECK_EQ(closing.Asks(), 1U);
+  KB_CHECK_EQ(fake::Calls("nvs_commit"), commits + 1U);
   KB_CHECK(ReadIs(rig.store, 1U, second));
-  // The same for an erase: the key is gone, the commit is refused.
   FakeWriteGate closing_erase{true};
   closing_erase.ShutAfter(1U);
-  KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{closing_erase}), Status::NotPermitted);
-  KB_CHECK_EQ(fake::Calls("nvs_commit"), commits);
-  KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
+  KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{closing_erase}), Status::Ok);
   KB_CHECK_EQ(ReadStatus(rig.store, 1U), Status::Empty);
+  KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
+  // The refusals of the checks come before the ask.
+  const FakeWriteGate counted{true};
+  KB_CHECK_EQ(rig.store.Write(1U, Record<253>(1U), kb::iface::WriteGateRef{counted}),
+              Status::OutOfRange);
+  KB_CHECK_EQ(counted.Asks(), 0U);
   // Writing again once the gate is open works.
   KB_CHECK_EQ(rig.store.Write(1U, second, kb::iface::WriteGateRef{gate}), Status::Ok);
   KB_CHECK(ReadIs(rig.store, 1U, second));
@@ -317,8 +330,8 @@ KB_TEST("nvs blob store: a power cut at every flash transition of a write leaves
   KB_CHECK(seen_new);
 }
 
-KB_TEST(
-    "nvs blob store: a power cut during the first write of a key leaves nothing or the record") {
+KB_TEST("nvs blob store: a power cut during the first write of a key leaves the record, or a "
+        "marker without one") {
   const auto record = Record<252>(0xC3);
   uint32_t cuts = 0U;
   for (uint32_t n = 0U; n < 16U; ++n) {
@@ -329,7 +342,7 @@ KB_TEST(
     const Status written = rig.store.Write(1U, record, kb::iface::WriteGateRef{gate});
     if (!fake::NvsPowerLost()) {
       KB_CHECK_EQ(written, Status::Ok);
-      KB_CHECK(cuts == 4U); // the namespace, the new chunks, the index switch, (no old to remove)
+      KB_CHECK(cuts == 5U); // the namespace, the marker, the new chunks, the index switch, (no old)
       break;
     }
     ++cuts;
@@ -337,14 +350,18 @@ KB_TEST(
     fake::NvsReboot();
     Rig after;
     const bool is_new = ReadIs(after.store, 1U, record);
-    KB_CHECK(is_new || (ReadStatus(after.store, 1U) == Status::Empty));
-    KB_CHECK_EQ(is_new, n >= 3U);
+    KB_CHECK_EQ(is_new, n >= 4U);
+    if (!is_new) {
+      // Before the marker is stored the key was never written; after it, a record was on its way
+      // and is not there: refuse, as for a lost record.
+      KB_CHECK_EQ(ReadStatus(after.store, 1U), (n >= 2U) ? Status::CrcMismatch : Status::Empty);
+    }
   }
-  KB_CHECK(cuts >= 3U);
+  KB_CHECK_EQ(cuts, 5U);
 }
 
-KB_TEST(
-    "nvs blob store: a power cut at every flash transition of an erase leaves the record or none") {
+KB_TEST("nvs blob store: a power cut at every flash transition of an erase leaves the record, or "
+        "a marker without one") {
   const auto record = Record<252>(0xD4);
   uint32_t cuts = 0U;
   for (uint32_t n = 0U; n < 16U; ++n) {
@@ -356,7 +373,7 @@ KB_TEST(
     const Status erased = rig.store.Erase(1U, kb::iface::WriteGateRef{gate});
     if (!fake::NvsPowerLost()) {
       KB_CHECK_EQ(erased, Status::Ok);
-      KB_CHECK(cuts == 2U); // the index item, the chunks
+      KB_CHECK(cuts == 3U); // the index item, the chunks, the marker
       break;
     }
     ++cuts;
@@ -364,36 +381,167 @@ KB_TEST(
     fake::NvsReboot();
     Rig after;
     const bool is_old = ReadIs(after.store, 1U, record);
-    KB_CHECK(is_old || (ReadStatus(after.store, 1U) == Status::Empty));
     KB_CHECK_EQ(is_old, n < 1U);
+    if (!is_old) {
+      KB_CHECK_EQ(ReadStatus(after.store, 1U), Status::CrcMismatch); // the marker is still set
+      // Running the erase again finishes it.
+      KB_CHECK_EQ(after.store.Erase(1U, kb::iface::WriteGateRef{gate}), Status::Ok);
+      KB_CHECK_EQ(ReadStatus(after.store, 1U), Status::Empty);
+    }
   }
-  KB_CHECK_EQ(cuts, 2U);
+  KB_CHECK_EQ(cuts, 3U);
 }
 
-KB_TEST(
-    "nvs blob store: a damaged blob reads CrcMismatch once, then Empty, and can be written again") {
+// The second call of `function` fails with `code`: the hook of the first call arms a hook for the
+// next, and that one arms the failure.
+namespace {
+const char* g_second_function = "";
+int g_second_code = 0;
+void FailSecondCall(void*) {
+  fake::Fail(g_second_function, static_cast<esp_err_t>(g_second_code));
+}
+void ArmSecondCall(void*) {
+  fake::Hook(g_second_function, FailSecondCall, nullptr);
+}
+void FailTheSecond(const char* function, int code) {
+  g_second_function = function;
+  g_second_code = code;
+  fake::Hook(function, ArmSecondCall, nullptr);
+}
+} // namespace
+
+KB_TEST("nvs blob store: a key never written reads Empty, one written and lost reads CrcMismatch") {
+  Fresh();
+  Rig rig;
+  const FakeWriteGate gate{true};
+  const FakeWriteGate shut{false};
+  const auto record = Record<64>(0x31);
+  KB_CHECK_EQ(ReadStatus(rig.store, 1U), Status::Empty);
+  // A write that changed nothing leaves no marker: not permitted, too big, not in the table.
+  KB_CHECK_EQ(rig.store.Write(1U, record, kb::iface::WriteGateRef{shut}), Status::NotPermitted);
+  KB_CHECK_EQ(rig.store.Write(1U, Record<253>(1U), kb::iface::WriteGateRef{gate}),
+              Status::OutOfRange);
+  KB_CHECK_EQ(rig.store.Write(9U, record, kb::iface::WriteGateRef{gate}), Status::InvalidArgument);
+  KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{gate}), Status::Ok); // nothing to remove
+  KB_CHECK(!fake::NvsHas(kSpace, "m0001"));
+  KB_CHECK_EQ(ReadStatus(rig.store, 1U), Status::Empty);
+
+  KB_CHECK_EQ(rig.store.Write(1U, record, kb::iface::WriteGateRef{gate}), Status::Ok);
+  KB_CHECK(fake::NvsIsU8(kSpace, "m0001"));
+  KB_CHECK_EQ(fake::NvsGet(kSpace, "m0001").front(), static_cast<uint8_t>(1U));
+  KB_CHECK_EQ(ReadStatus(rig.store, 2U), Status::Empty); // the other key has no marker
+  // The record is lost (the flash dropped it): the marker says it was there.
+  fake::NvsRemove(kSpace, "k0001");
+  std::array<uint8_t, 252> out{};
+  KB_CHECK(FailedWith(rig.store.Read(1U, out), Status::CrcMismatch, ESP_ERR_NVS_NOT_FOUND));
+  KB_CHECK_EQ(ReadStatus(rig.store, 1U), Status::CrcMismatch); // and keeps saying so
+  KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
+  // After a new boot as well.
+  fake::NvsReboot();
+  Rig after;
+  KB_CHECK_EQ(ReadStatus(after.store, 1U), Status::CrcMismatch);
+  // Writing the record again ends it.
+  KB_CHECK_EQ(after.store.Write(1U, record, kb::iface::WriteGateRef{gate}), Status::Ok);
+  KB_CHECK(ReadIs(after.store, 1U, record));
+  // Erase of a lost record removes the marker: the key is "never written" again.
+  fake::NvsRemove(kSpace, "k0001");
+  const FakeWriteGate erase_gate{true};
+  KB_CHECK_EQ(after.store.Erase(1U, kb::iface::WriteGateRef{erase_gate}), Status::Ok);
+  KB_CHECK_EQ(erase_gate.Asks(), 1U);
+  KB_CHECK(!fake::NvsHas(kSpace, "m0001"));
+  KB_CHECK_EQ(ReadStatus(after.store, 1U), Status::Empty);
+  KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
+  // A marker that is not a u8 is not "never written" either.
+  fake::NvsPut(kSpace, "m0001", record);
+  KB_CHECK_EQ(ReadStatus(after.store, 1U), Status::CrcMismatch);
+  // A first write that cannot be stored (partition full) leaves the marker: the key reads as lost.
+  Fresh();
+  Rig full;
+  fake::NvsCapacityBytes(100U);
+  KB_CHECK_EQ(full.store.Write(1U, Record<100>(0x32), kb::iface::WriteGateRef{gate}), Status::Full);
+  KB_CHECK(fake::NvsHas(kSpace, "m0001"));
+  KB_CHECK_EQ(ReadStatus(full.store, 1U), Status::CrcMismatch);
+}
+
+KB_TEST("nvs blob store: a damaged blob reads CrcMismatch, then Fault, and with no marker Empty") {
   Fresh();
   Rig rig;
   const FakeWriteGate gate{true};
   KB_REQUIRE(rig.store.Write(1U, Record<64>(0xE5), kb::iface::WriteGateRef{gate}) == Status::Ok);
   fake::NvsDamage(kSpace, "k0001");
   std::array<uint8_t, 252> out{};
+  // The first read: the data check fails; NVS erases the data and keeps the index item.
   const kb::Result<std::size_t> lost = rig.store.Read(1U, out);
-  KB_CHECK(FailedWith(lost, Status::CrcMismatch, ESP_ERR_NVS_NOT_FOUND)); // the data check failed
+  KB_CHECK(FailedWith(lost, Status::CrcMismatch, ESP_ERR_NVS_NOT_FOUND));
   KB_CHECK(rig.store.LastError().Error() == Status::CrcMismatch);
-  // NVS removed the entry when it found it damaged: the loss is not repeated (docs: what NVS
-  // gives).
-  KB_CHECK_EQ(ReadStatus(rig.store, 1U), Status::Empty);
-  KB_CHECK_EQ(rig.store.Write(1U, Record<64>(0xE6), kb::iface::WriteGateRef{gate}), Status::Ok);
-  KB_CHECK(ReadIs(rig.store, 1U, Record<64>(0xE6)));
-  // A value of another type under the key is a record that is not ours.
-  fake::Fail("nvs_get_blob", ESP_ERR_NVS_TYPE_MISMATCH);
+  // The second read in the same boot: the index item without its data. NVS answers ESP_FAIL (and
+  // removes the blob); the port says Fault. (With CONFIG_NVS_ASSERT_ERROR_CHECK=y NVS aborts here.)
+  KB_CHECK(FailedWith(rig.store.Read(1U, out), Status::Fault, ESP_FAIL));
+  // Then the blob is gone and the marker tells it was there.
+  KB_CHECK(FailedWith(rig.store.Read(1U, out), Status::CrcMismatch, ESP_ERR_NVS_NOT_FOUND));
+  KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
+  // The same after a start of NVS in between: the index item without data is removed, the marker
+  // stays.
+  Fresh();
+  Rig again;
+  KB_REQUIRE(again.store.Write(1U, Record<64>(0xE5), kb::iface::WriteGateRef{gate}) == Status::Ok);
+  fake::NvsDamage(kSpace, "k0001");
+  KB_CHECK_EQ(ReadStatus(again.store, 1U), Status::CrcMismatch);
+  fake::NvsReboot();
+  KB_CHECK_EQ(ReadStatus(again.store, 1U), Status::CrcMismatch);
+  // The key can be written again; an erase then clears the marker too.
+  KB_CHECK_EQ(again.store.Write(1U, Record<64>(0xE6), kb::iface::WriteGateRef{gate}), Status::Ok);
+  KB_CHECK(ReadIs(again.store, 1U, Record<64>(0xE6)));
+  KB_CHECK_EQ(again.store.Erase(1U, kb::iface::WriteGateRef{gate}), Status::Ok);
+  KB_CHECK_EQ(ReadStatus(again.store, 1U), Status::Empty);
+  // A record with no marker (stored by something else) that goes bad is lost without a trace: the
+  // first read says CrcMismatch, the rest Empty. This is why every record needs the marker.
+  Fresh();
+  Rig bare;
+  fake::NvsPut(kSpace, "k0001", Record<64>(0xE7));
+  fake::NvsDamage(kSpace, "k0001");
+  KB_CHECK_EQ(ReadStatus(bare.store, 1U), Status::CrcMismatch);
+  fake::NvsReboot();
+  KB_CHECK_EQ(ReadStatus(bare.store, 1U), Status::Empty);
+}
+
+KB_TEST("nvs blob store: another type under the key, and an erase that finds one afterwards") {
+  Fresh();
+  Rig rig;
+  const FakeWriteGate gate{true};
+  std::array<uint8_t, 8> out{};
+  fake::NvsPutU8(kSpace, "k0001", 5U); // a value of another type under the key of the blob
   KB_CHECK(FailedWith(rig.store.Read(1U, out), Status::CrcMismatch, ESP_ERR_NVS_TYPE_MISMATCH));
-  // Erase removes a key that holds another type: the size check says so, and the erase goes ahead.
-  fake::Fail("nvs_get_blob", ESP_ERR_NVS_TYPE_MISMATCH);
+  KB_CHECK_EQ(rig.store.Write(1U, Record<8>(1U), kb::iface::WriteGateRef{gate}), Status::Fault);
+  KB_CHECK(FailedWith(rig.store.LastError(), Status::Fault, ESP_ERR_NVS_TYPE_MISMATCH));
+  KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
+  // Erase removes it (nvs_erase_key works on any type), and the key is free again.
   KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{gate}), Status::Ok);
   KB_CHECK(!fake::NvsHas(kSpace, "k0001"));
+  KB_CHECK(!fake::NvsHas(kSpace, "m0001"));
+  KB_CHECK_EQ(ReadStatus(rig.store, 1U), Status::Empty);
+  // Erase whose read back finds the key holding another type: it is not gone, a Fault. The read
+  // back is the second size query of the call.
+  KB_REQUIRE(rig.store.Write(1U, Record<8>(2U), kb::iface::WriteGateRef{gate}) == Status::Ok);
+  FailTheSecond("nvs_get_blob", ESP_ERR_NVS_TYPE_MISMATCH);
+  KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{gate}), Status::Fault);
+  KB_CHECK(FailedWith(rig.store.LastError(), Status::Fault, ESP_ERR_NVS_TYPE_MISMATCH));
   KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
+}
+
+KB_TEST("nvs blob store: a read that says OK with too few bytes is CrcMismatch, a write Fault") {
+  Fresh();
+  Rig rig;
+  const FakeWriteGate gate{true};
+  const auto record = Record<32>(0x41);
+  KB_REQUIRE(rig.store.Write(1U, record, kb::iface::WriteGateRef{gate}) == Status::Ok);
+  std::array<uint8_t, 64> out{};
+  fake::NvsShortNextRead();
+  KB_CHECK_EQ(kb::ToStatus(rig.store.Read(1U, out)), Status::CrcMismatch);
+  KB_CHECK(ReadIs(rig.store, 1U, record)); // the record itself is whole
+  // The read back of a write is the same read.
+  fake::NvsShortNextRead();
+  KB_CHECK_EQ(rig.store.Write(1U, Record<32>(0x42), kb::iface::WriteGateRef{gate}), Status::Fault);
 }
 
 KB_TEST("nvs blob store: NVS not initialised, and a partition that is not in the table") {
@@ -429,7 +577,7 @@ KB_TEST("nvs blob store: a full partition refuses the write and keeps the old re
   Fresh();
   Rig rig;
   const FakeWriteGate gate{true};
-  fake::NvsCapacityBytes(300U);
+  fake::NvsCapacityBytes(400U); // a marker takes one 32-byte entry
   const auto first = Record<252>(0x61);
   KB_REQUIRE(rig.store.Write(1U, first, kb::iface::WriteGateRef{gate}) == Status::Ok);
   KB_REQUIRE(rig.store.Write(2U, Record<16>(0x63), kb::iface::WriteGateRef{gate}) == Status::Ok);
@@ -440,7 +588,8 @@ KB_TEST("nvs blob store: a full partition refuses the write and keeps the old re
   KB_CHECK(ReadIs(rig.store, 2U, Record<16>(0x63)));
   KB_CHECK_EQ(rig.store.Write(0x00ABU, Record<100>(0x64), kb::iface::WriteGateRef{gate}),
               Status::Full);
-  KB_CHECK_EQ(ReadStatus(rig.store, 0x00ABU), Status::Empty);
+  // The marker was stored before the blob did not fit: the key reads as lost, not as never written.
+  KB_CHECK_EQ(ReadStatus(rig.store, 0x00ABU), Status::CrcMismatch);
   KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
   // Room comes back when a record goes.
   KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{gate}), Status::Ok);
@@ -519,14 +668,6 @@ constexpr std::array<CodeCase, 28> kCodes{{
     {ESP_ERR_TIMEOUT, Status::Timeout, Status::Timeout, Status::Timeout},
 }};
 
-// The second nvs_get_blob of a call fails with `code`: the first call's hook arms a second hook.
-int g_second_code = 0;
-void FailNextGet(void*) {
-  fake::Fail("nvs_get_blob", static_cast<esp_err_t>(g_second_code));
-}
-void ArmSecondGet(void*) {
-  fake::Hook("nvs_get_blob", FailNextGet, nullptr);
-}
 } // namespace
 
 KB_TEST("nvs blob store: every NVS error code maps as the table says, at every step") {
@@ -536,7 +677,8 @@ KB_TEST("nvs blob store: every NVS error code maps as the table says, at every s
     const auto code = static_cast<uint32_t>(c.code);
     const FakeWriteGate gate{true};
     std::array<uint8_t, 64> out{};
-    // Read: the size query (the first SDK call after the open), the open itself, and the data read.
+    // Read of a written record: the open of the size query and the size query. NOT_FOUND from
+    // either says "no blob", and the marker (set by the write) turns that into CrcMismatch.
     for (const char* function : {"nvs_open_from_partition", "nvs_get_blob"}) {
       Fresh();
       Rig rig;
@@ -544,23 +686,41 @@ KB_TEST("nvs blob store: every NVS error code maps as the table says, at every s
       fake::Fail(function, c.code);
       const kb::Result<std::size_t> r = rig.store.Read(1U, out);
       KB_CHECK(!r.IsOk());
+      KB_CHECK_EQ(r.Error(), (c.code == ESP_ERR_NVS_NOT_FOUND) ? Status::CrcMismatch : c.general);
+      KB_CHECK_EQ(r.Detail(), code);
+      KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
+    }
+    // Read of a key with no blob (and no marker): the marker check is the second open and the
+    // nvs_get_u8; each failure is the general mapping.
+    for (const char* function : {"nvs_get_u8", "nvs_open_from_partition"}) {
+      Fresh();
+      Rig rig;
+      fake::NvsPutU8(kSpace, "m0002", 1U); // the namespace exists; key 1 has no marker
+      if (std::strcmp(function, "nvs_get_u8") == 0) {
+        fake::Fail(function, c.code);
+      } else {
+        FailTheSecond(function, c.code);
+      }
+      const kb::Result<std::size_t> r = rig.store.Read(1U, out);
+      KB_CHECK(!r.IsOk());
       KB_CHECK_EQ(r.Error(), c.general);
       KB_CHECK_EQ(r.Detail(), code);
       KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
     }
+    // The data read, after a good size query.
     {
       Fresh();
       Rig rig;
       KB_REQUIRE(rig.store.Write(1U, record, kb::iface::WriteGateRef{gate}) == Status::Ok);
-      g_second_code = c.code;
-      fake::Hook("nvs_get_blob", ArmSecondGet, nullptr);
+      FailTheSecond("nvs_get_blob", c.code);
       const kb::Result<std::size_t> r = rig.store.Read(1U, out);
       KB_CHECK(!r.IsOk());
       KB_CHECK_EQ(r.Error(), c.read_data);
       KB_CHECK_EQ(r.Detail(), code);
     }
-    // Write and Erase: every SDK call of a step, in the order the port makes them.
-    for (const char* function : {"nvs_open_from_partition", "nvs_set_blob", "nvs_commit"}) {
+    // Write: every SDK call of a step, in the order the port makes them.
+    for (const char* function :
+         {"nvs_open_from_partition", "nvs_set_u8", "nvs_set_blob", "nvs_commit"}) {
       Fresh();
       Rig rig;
       KB_REQUIRE(rig.store.Write(1U, record, kb::iface::WriteGateRef{gate}) == Status::Ok);
@@ -569,19 +729,27 @@ KB_TEST("nvs blob store: every NVS error code maps as the table says, at every s
       KB_CHECK_EQ(st, c.write);
       KB_CHECK(FailedWith(rig.store.LastError(), c.write, c.code));
       KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
-      // Before the write step nothing changed; after it the record is the new one (commit).
+      // Before the blob is set nothing changed; after it the record is the new one (commit).
       const bool changed = std::strcmp(function, "nvs_commit") == 0;
       KB_CHECK(ReadIs(
           rig.store, 1U,
           changed ? std::span<const uint8_t>{replacement} : std::span<const uint8_t>{record}));
     }
-    for (const char* function : {"nvs_erase_key", "nvs_commit"}) {
+    // Erase: the blob, the marker, the commit.
+    for (int step = 0; step < 3; ++step) {
       Fresh();
       Rig rig;
       KB_REQUIRE(rig.store.Write(1U, record, kb::iface::WriteGateRef{gate}) == Status::Ok);
-      fake::Fail(function, c.code);
+      if (step == 0) {
+        fake::Fail("nvs_erase_key", c.code);
+      } else if (step == 1) {
+        FailTheSecond("nvs_erase_key", c.code);
+      } else {
+        fake::Fail("nvs_commit", c.code);
+      }
       const Status st = rig.store.Erase(1U, kb::iface::WriteGateRef{gate});
-      // NOT_FOUND from nvs_erase_key says "gone already", and the read back finds the key: a Fault.
+      // NOT_FOUND from nvs_erase_key says "gone already", and the read back finds the blob (step 0)
+      // or the marker (step 1) still there: a Fault, as for every other code.
       KB_CHECK_EQ(st, c.write);
       KB_CHECK_EQ(fake::NvsHandlesOpen(), 0);
     }

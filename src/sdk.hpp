@@ -318,10 +318,18 @@ using NvsHandle = uint32_t;
 /** @brief nvs_open_from_partition for writing (it creates the namespace when it is missing). */
 [[nodiscard]] int32_t NvsOpenWrite(const char* partition, const char* name_space,
                                    NvsHandle& handle) noexcept;
+/**
+ * @brief The marker `key` (a u8): nvs_open_from_partition read only, nvs_get_u8, nvs_close.
+ * ESP_ERR_NVS_NOT_FOUND when the namespace or the key is missing.
+ */
+[[nodiscard]] int32_t NvsMarkerGet(const char* partition, const char* name_space, const char* key,
+                                   uint8_t& value) noexcept;
+/** @brief nvs_set_u8: stores the marker `key` (nothing is written when it holds `value`). */
+[[nodiscard]] int32_t NvsSetMarker(NvsHandle handle, const char* key, uint8_t value) noexcept;
 /** @brief nvs_set_blob: stores `data` (which may be empty) under `key`. */
 [[nodiscard]] int32_t NvsSetBlob(NvsHandle handle, const char* key,
                                  std::span<const uint8_t> data) noexcept;
-/** @brief nvs_erase_key; ESP_ERR_NVS_NOT_FOUND when the key is missing. */
+/** @brief nvs_erase_key (any type); ESP_ERR_NVS_NOT_FOUND when the key is missing. */
 [[nodiscard]] int32_t NvsEraseKey(NvsHandle handle, const char* key) noexcept;
 /** @brief nvs_commit. */
 [[nodiscard]] int32_t NvsCommit(NvsHandle handle) noexcept;

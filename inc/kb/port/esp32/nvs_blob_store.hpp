@@ -6,51 +6,53 @@
  *
  * | Call | What |
  * | --- | --- |
- * | `Read(key, out)` | The record of `key`: `Empty` when there is none, `CrcMismatch` when NVS holds one it cannot give back intact |
- * | `Write(key, data, gate)` | Gate, `nvs_set_blob`, gate, `nvs_commit`, then a read back; `NotPermitted` while the gate is shut |
- * | `Erase(key, gate)` | The same with `nvs_erase_key`; erasing a record that is not there is `Ok` |
+ * | `Read(key, out)` | The record of `key`: `Empty` when it was never written, `CrcMismatch` when it was written and is lost or NVS cannot give it back intact |
+ * | `Write(key, data, gate)` | Gate (once), the marker, `nvs_set_blob`, `nvs_commit`, then a read back; `NotPermitted` while the gate is shut, nothing touched |
+ * | `Erase(key, gate)` | Gate (once), the blob, then the marker; erasing a key that has neither is `Ok` |
  * | `Capacity(key)` | The largest record of `key` (from the table the application gives); 0 for another key |
  *
  * What is stored: one NVS blob per key, in one namespace of one NVS partition, holding the record bytes
- * as given (no header of the port's own). The NVS key is `k` and the four lower-case hex digits of the
- * `BlobKey` (`k0001`); the namespace and the partition label come from `NvsBlobStoreConfig`. Everything
+ * as given (no header of the port's own), and one marker (a u8 of value 1) per written key. The NVS key
+ * of the blob is `k` and the four lower-case hex digits of the `BlobKey` (`k0001`), that of the marker `m`
+ * and the same digits (`m0001`); the namespace and the partition label come from `NvsBlobStoreConfig`. Everything
  * the store uses is static: the table of keys and the read-back buffer belong to the application and
  * must outlive the store; nothing is allocated and nothing waits (NVS takes its own lock inside each
  * call).
  *
  * Power cut at any instant: NVS writes a blob in three steps (the new chunks, then the index item that
  * makes them current, then the removal of the old ones), and a step cut short is dropped when NVS
- * starts again, so `Read` gives the record from before or the new one (ESP-IDF v5.5 `nvs_storage.cpp`,
- * "Write the blob with new version"). The port relies on that and keeps no second copy of its own: the
- * old version NVS leaves in place until the index switches is the second copy, and a second record per
- * key would double the flash used and the wear for a copy the same NVS code would manage. What NVS does
- * not give is a signal for a record it dropped: an entry whose header fails its check is removed when
- * NVS starts, and one whose data fails its check is removed when it is read, so a record lost that way
- * later reads `Empty`, not `CrcMismatch` (`CrcMismatch` is the first read of a record whose data check
- * fails). A record that must not be lost silently carries its own version and CRC (the HAL's record
- * does) and is told apart from "never written" by a marker the HAL keeps elsewhere.
+ * starts again, so `Read` gives the record from before or the new one (ESP-IDF v5.5.6
+ * `nvs_storage.cpp:503`, "Write the blob with new version"; the docs page cites the lines). This is
+ * argued from the NVS source, not tested by the host fake. The port relies on it and keeps no second copy
+ * of its own: the old version NVS leaves in place until the index switches is the second copy, and a
+ * second record per key would double the flash used and the wear. What NVS does not give is a signal for
+ * a record it dropped, so the port keeps the marker: it is set before the first blob write of a key and
+ * erased after the blob on `Erase`, and a key with no blob and a set marker reads `CrcMismatch`
+ * ("written and lost"), never `Empty` ("never written"). A HAL must refuse to energise on both answers
+ * and never fall back to defaults.
  *
- * The gate is asked before the step that can stall the core (opening the namespace for writing,
- * which may create it, and writing the entry) and again before `nvs_commit`. On ESP-IDF v5.5 the entry
- * is in flash when `nvs_set_blob` returns and `nvs_commit` does no flash work, so a gate that shuts
- * between the two answers `NotPermitted` with the new record already stored: `Read` then gives the new
- * record, never a mix. Treat `NotPermitted` as "not saved" and write again when the gate is open (the
- * same bytes again write nothing). A gate that is shut at the first ask changes nothing.
+ * The gate is asked once, before the namespace is opened for writing (which may create it) and the
+ * entries are written, and not again: `nvs_commit` does no flash work (`nvs_handle_simple.cpp:101`), so a
+ * second ask could only leave a stored record behind a `NotPermitted`. A gate that is shut at the ask
+ * changes nothing; `Read` never asks. Treat `NotPermitted` as "not saved" and write again when the gate is
+ * open (the same bytes again write nothing). `Read` can write flash (NVS erases damaged data when it
+ * finds it): call it at boot or when idle.
  *
  * | Result | Read | Write, Erase |
  * | --- | --- | --- |
  * | `Ok` | The record is in `out` (it may be 0 bytes) | Stored (or removed) and read back |
- * | `Empty` | No record (NVS has no such key, or no such namespace) | - |
- * | `CrcMismatch` | NVS has the key but not its data intact (the data check failed, an inconsistent size, another type under the key, or a record longer than `Capacity`) | - |
+ * | `Empty` | Never written (NVS has neither the blob nor the marker, or no such namespace) | - |
+ * | `CrcMismatch` | Written and lost (the marker is set, the blob is not there), or NVS has the blob but not its data intact (the data check failed, an inconsistent size, another type under the key, or a record longer than `Capacity`) | - |
  * | `OutOfRange` | `out` is shorter than the record; nothing is copied | `data` is longer than `Capacity(key)`; nothing was done |
  * | `InvalidArgument` | The table has no `key` | The table has no `key` |
- * | `NotPermitted` | - | The gate was shut at an ask |
+ * | `NotPermitted` | - | The gate was shut at the ask; nothing was done |
  * | `NotReady` | The configuration is invalid, or NVS is not initialised (`nvs_flash_init` is the application's) | As Read |
- * | `Full` | - | The partition has no room for the new version (the old record stays) |
+ * | `Full` | - | The partition has no room for the new version (the old record stays; a first write that does not fit leaves the marker) |
  * | other | NVS or the flash driver failed; the `esp_err_t` is in `Detail()` | As Read; a read back that differs is `Fault` |
  *
  * Every NVS error is mapped by `MapNvsErr()` (docs/peripherals/nvs-blob-store.md lists them all). One
- * owner context calls the store, as the contract says. Never from an interrupt or a real-time
+ * owner context calls the store, as the contract says (two stores must not share a namespace or a
+ * `scratch` buffer). Never from an interrupt or a real-time
  * context: a flash write stalls the cache for the length of the write (tens of milliseconds when NVS
  * erases a sector to free a page) and the call itself
  * takes as long as the partition's garbage collection needs.
@@ -165,8 +167,9 @@ inline constexpr int32_t kWrongEncryption = 0x1119;    ///< ESP_ERR_NVS_WRONG_EN
 inline constexpr std::size_t kNvsNameMaxChars = 15U;
 
 /** @brief The largest record a key can hold: the data area of one NVS page (125 entries of 32
- * bytes), so a record never spans pages (the page layout is in the docs page; the SDK keeps it
- * internal, so it is not checked at build time). */
+ * bytes; the page layout is in the docs page; the SDK keeps it internal, so it is not checked at
+ * build time). NVS may split a record of more than about 400 bytes over two pages; that changes
+ * nothing a reader sees. */
 inline constexpr std::size_t kNvsRecordMaxBytes = 4000U;
 
 /** @brief One key of the store and the largest record it holds. */
@@ -238,10 +241,12 @@ public:
   /** @brief BlobStore::Read (see the table above). */
   [[nodiscard]] kb::Result<std::size_t> Read(kb::iface::BlobKey key,
                                              std::span<uint8_t> out) noexcept;
-  /** @brief BlobStore::Write: the gate is asked before the NVS write and before the commit. */
+  /** @brief BlobStore::Write: the gate is asked once, before the NVS calls; nothing is done while
+   * it is shut. */
   [[nodiscard]] kb::Status Write(kb::iface::BlobKey key, std::span<const uint8_t> data,
                                  kb::iface::WriteGateRef gate) noexcept;
-  /** @brief BlobStore::Erase: the same steps as `Write`; a key with no record is `Ok`. */
+  /** @brief BlobStore::Erase: the same ask; the blob and then the marker go; a key with neither is
+   * `Ok`. */
   [[nodiscard]] kb::Status Erase(kb::iface::BlobKey key, kb::iface::WriteGateRef gate) noexcept;
   /** @brief BlobStore::Capacity. */
   [[nodiscard]] std::size_t Capacity(kb::iface::BlobKey key) const noexcept;
@@ -253,8 +258,10 @@ public:
   [[nodiscard]] kb::Result<void> LastError() const noexcept {
     return error_.Get();
   }
-  /** @brief The NVS key of `key`: `k` and four lower-case hex digits (`k00ab`). */
+  /** @brief The NVS key of the blob of `key`: `k` and four lower-case hex digits (`k00ab`). */
   [[nodiscard]] static NvsKey KeyName(kb::iface::BlobKey key) noexcept;
+  /** @brief The NVS key of the marker of `key`: `m` and the same four digits (`m00ab`). */
+  [[nodiscard]] static NvsKey MarkerName(kb::iface::BlobKey key) noexcept;
 
 private:
   [[nodiscard]] const NvsBlobEntry* find(kb::iface::BlobKey key) const noexcept;
@@ -262,17 +269,29 @@ private:
    * InvalidArgument (not in the table), else Ok. */
   [[nodiscard]] const NvsBlobEntry* lookup(kb::iface::BlobKey key,
                                            kb::Status& status) const noexcept;
+  [[nodiscard]] static NvsKey makeName(char prefix, kb::iface::BlobKey key) noexcept;
+  /** @brief The answer of `Read` for a key with no blob: `CrcMismatch` when the marker is set,
+   * `Empty` when it is not, else the mapped error (`err` is then the marker's). */
+  [[nodiscard]] kb::Status missing(const NvsKey& marker, int32_t& err) const noexcept;
+  /** @brief Erase: whether a blob or a marker is there to remove; false with `status` Ok when
+   * neither is, false with an error status when the check failed. */
+  [[nodiscard]] bool eraseNeeded(const NvsKey& name, const NvsKey& marker, kb::Status& status,
+                                 int32_t& err) noexcept;
   /** @brief Write and Erase: the checks, the gate, the NVS steps, the read back. */
   [[nodiscard]] kb::Status mutate(kb::iface::BlobKey key, std::span<const uint8_t> data, bool erase,
                                   kb::iface::WriteGateRef gate) noexcept;
-  /** @brief The write (or erase) itself, then the gate, then the commit. */
-  [[nodiscard]] kb::Status step(const NvsKey& name, std::span<const uint8_t> data, bool erase,
-                                uint32_t handle, kb::iface::WriteGateRef gate) noexcept;
+  /** @brief The marker and the blob (or the blob and the marker for an erase), then the commit. */
+  [[nodiscard]] kb::Status step(const NvsKey& name, const NvsKey& marker,
+                                std::span<const uint8_t> data, bool erase,
+                                uint32_t handle) noexcept;
   /** @brief Reads `out.size()` bytes of the record; `err` is the SDK's code. */
   [[nodiscard]] kb::Status readData(const NvsKey& name, std::span<uint8_t> out,
                                     int32_t& err) const noexcept;
+  /** @brief Reads the record back and compares it with `data` (the size only for an empty one). */
+  [[nodiscard]] kb::Status verify(const NvsKey& name, std::span<const uint8_t> data,
+                                  int32_t& err) const noexcept;
   [[nodiscard]] kb::Status readBack(const NvsKey& name, std::span<const uint8_t> data) noexcept;
-  [[nodiscard]] kb::Status readBackGone(const NvsKey& name) noexcept;
+  [[nodiscard]] kb::Status readBackGone(const NvsKey& name, const NvsKey& marker) noexcept;
 
   NvsBlobStoreConfig config_;
   bool ready_;
