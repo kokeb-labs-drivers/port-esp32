@@ -7,8 +7,9 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Added
 
-- `tools/check_layout.py` refuses a document that says "bench-verified" while `docs/assurance/bench/runs/` holds no run
-  record; the docs said it of ESP-IDF v5.5 and of its CAN path, and no run has been recorded (they now say "pinned").
+- `tools/check_layout.py` refuses a document that claims the port was verified on the bench while
+  `docs/assurance/bench/runs/` holds no run record; the docs claimed it for ESP-IDF v5.5 and its CAN path, and no run
+  has been recorded (they now say "pinned").
 
 - ESP-IDF v6.1 support next to the pinned v5.5 (builds for ESP32-C6 and ESP32-S3 on v5.5.6 and v6.1.1). Two boundary
   files branch on `ESP_IDF_VERSION` (v6 removed what they called): `src/boundary/dma.cpp` (`esp_dma_utils.h` is gone;
