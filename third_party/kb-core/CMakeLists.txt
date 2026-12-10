@@ -88,7 +88,7 @@ add_custom_target(kb_parts_cross
   VERBATIM)
 
 # Test folders get their CMakeLists.txt with the first source; until then they are only described.
-foreach(_dir IN ITEMS integration standalone install_consumer docs)
+foreach(_dir IN ITEMS integration standalone install_consumer docs cmake)
   if(EXISTS "${KB_TESTS_DIR}/${_dir}/CMakeLists.txt")
     add_subdirectory("${KB_TESTS_DIR}/${_dir}")
   endif()
@@ -109,5 +109,5 @@ if(KB_INSTALL)
   write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/kbConfigVersion.cmake"
     VERSION ${KB_VERSION} COMPATIBILITY SameMinorVersion)
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/kbConfig.cmake" "${CMAKE_CURRENT_BINARY_DIR}/kbConfigVersion.cmake"
-    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/kb)
+    cmake/kb_layout_fingerprint.cmake DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/kb)
 endif()

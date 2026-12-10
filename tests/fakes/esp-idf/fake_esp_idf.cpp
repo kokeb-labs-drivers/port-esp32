@@ -13,7 +13,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <iterator>
+#include <limits>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -191,6 +194,32 @@ struct State {
   int tsens_min{0};
   int tsens_max{0};
   float die_celsius{40.0F};
+  // NVS
+  // One NVS entry: a blob, or a u8 (`is_u8`, one byte in `data`).
+  struct NvsBlob {
+    std::vector<uint8_t> data;
+    bool damaged{false};
+    bool is_u8{false};
+    bool chunk_gone{false}; // a read found the data damaged and erased it; the index item is left
+  };
+  struct NvsHandleRecord {
+    bool open{false};
+    bool write{false};
+    std::string part;
+    std::string space;
+  };
+  bool nvs_init{true};
+  bool nvs_power{true};
+  bool nvs_cut_armed{false};
+  uint32_t nvs_cut_left{0U};
+  uint32_t nvs_transitions{0U};
+  bool nvs_flip_next{false};
+  bool nvs_short_next{false};
+  std::size_t nvs_capacity{std::numeric_limits<std::size_t>::max()};
+  std::set<std::string> nvs_partitions{"nvs"};
+  std::set<std::string> nvs_spaces;         // "partition/namespace"
+  std::map<std::string, NvsBlob> nvs_blobs; // "partition/namespace/key"
+  std::array<NvsHandleRecord, 8> nvs_handles{};
   // log
   std::string log;
   esp_log_level_t log_level{ESP_LOG_NONE};
@@ -273,6 +302,90 @@ const esp_task_wdt_config_t& TwdtConfig() {
 }
 bool TwdtSubscribed(int task) {
   return S().twdt_tasks[static_cast<std::size_t>(task)];
+}
+// --- NVS
+// -----------------------------------------------------------------------------------------------
+void NvsInitialised(bool on) {
+  S().nvs_init = on;
+}
+void NvsAddPartition(const char* label) {
+  S().nvs_partitions.insert(label);
+}
+void NvsCapacityBytes(std::size_t bytes) {
+  S().nvs_capacity = bytes;
+}
+void NvsCutAfter(uint32_t transitions) {
+  S().nvs_cut_armed = true;
+  S().nvs_cut_left = transitions;
+}
+void NvsReboot() {
+  State& s = S();
+  s.nvs_power = true;
+  s.nvs_cut_armed = false;
+  // NVS starts again: an index item whose data is gone is removed (Storage::init,
+  // eraseMismatchedBlobIndexes).
+  for (auto it = s.nvs_blobs.begin(); it != s.nvs_blobs.end();) {
+    it = it->second.chunk_gone ? s.nvs_blobs.erase(it) : std::next(it);
+  }
+  for (State::NvsHandleRecord& h : s.nvs_handles) {
+    h = State::NvsHandleRecord{};
+  }
+}
+bool NvsPowerLost() {
+  return !S().nvs_power;
+}
+uint32_t NvsTransitions() {
+  return S().nvs_transitions;
+}
+int NvsHandlesOpen() {
+  int open = 0;
+  for (const State::NvsHandleRecord& h : S().nvs_handles) {
+    open += h.open ? 1 : 0;
+  }
+  return open;
+}
+void NvsPut(const char* name_space, const char* key, std::span<const uint8_t> bytes) {
+  S().nvs_spaces.insert(std::string{"nvs/"} + name_space);
+  State::NvsBlob& blob = S().nvs_blobs[std::string{"nvs/"} + name_space + "/" + key];
+  blob.data.assign(bytes.begin(), bytes.end());
+  blob.damaged = false;
+  blob.is_u8 = false;
+}
+bool NvsHas(const char* name_space, const char* key) {
+  return S().nvs_blobs.count(std::string{"nvs/"} + name_space + "/" + key) != 0U;
+}
+std::vector<uint8_t> NvsGet(const char* name_space, const char* key) {
+  const auto it = S().nvs_blobs.find(std::string{"nvs/"} + name_space + "/" + key);
+  return (it == S().nvs_blobs.end()) ? std::vector<uint8_t>{} : it->second.data;
+}
+bool NvsNamespaceExists(const char* name_space) {
+  return S().nvs_spaces.count(std::string{"nvs/"} + name_space) != 0U;
+}
+void NvsDamage(const char* name_space, const char* key) {
+  const auto it = S().nvs_blobs.find(std::string{"nvs/"} + name_space + "/" + key);
+  if (it != S().nvs_blobs.end()) {
+    it->second.damaged = true;
+  }
+}
+void NvsFlipNextSet() {
+  S().nvs_flip_next = true;
+}
+void NvsShortNextRead() {
+  S().nvs_short_next = true;
+}
+void NvsPutU8(const char* name_space, const char* key, uint8_t value) {
+  S().nvs_spaces.insert(std::string{"nvs/"} + name_space);
+  State::NvsBlob& entry = S().nvs_blobs[std::string{"nvs/"} + name_space + "/" + key];
+  entry.data.assign(1U, value);
+  entry.damaged = false;
+  entry.is_u8 = true;
+}
+bool NvsIsU8(const char* name_space, const char* key) {
+  const auto it = S().nvs_blobs.find(std::string{"nvs/"} + name_space + "/" + key);
+  return (it != S().nvs_blobs.end()) && it->second.is_u8;
+}
+void NvsRemove(const char* name_space, const char* key) {
+  S().nvs_blobs.erase(std::string{"nvs/"} + name_space + "/" + key);
 }
 void DieCelsius(float celsius) {
   S().die_celsius = celsius;
@@ -558,10 +671,59 @@ esp_log_level_t LastLogLevel() {
   return S().log_level;
 }
 
+// --- NVS model helpers
+namespace {
+constexpr std::size_t kNvsEntryBytes = 32U; // one entry of a page: the space a u8 takes
+// One flash transition: false when the power is cut at it (the transition does not happen).
+bool NvsTransition() {
+  State& s = S();
+  if (s.nvs_cut_armed) {
+    if (s.nvs_cut_left == 0U) {
+      s.nvs_power = false;
+      s.nvs_cut_armed = false;
+      return false;
+    }
+    --s.nvs_cut_left;
+  }
+  ++s.nvs_transitions;
+  return true;
+}
+
+esp_err_t NvsReady() {
+  const State& s = S();
+  return (s.nvs_power && s.nvs_init) ? ESP_OK : ESP_ERR_NVS_NOT_INITIALIZED;
+}
+
+State::NvsHandleRecord* NvsHandleOf(nvs_handle_t handle) {
+  State& s = S();
+  const bool valid = (handle >= 1U) && (handle <= s.nvs_handles.size()) &&
+                     s.nvs_handles[static_cast<std::size_t>(handle) - 1U].open;
+  return valid ? &s.nvs_handles[static_cast<std::size_t>(handle) - 1U] : nullptr;
+}
+
+std::string NvsPath(const State::NvsHandleRecord& h, const char* key) {
+  return h.part + "/" + h.space + "/" + key;
+}
+
+std::size_t NvsUsedBytes() {
+  std::size_t used = 0U;
+  for (const auto& entry : S().nvs_blobs) {
+    used += entry.second.is_u8 ? kNvsEntryBytes : entry.second.data.size();
+  }
+  return used;
+}
+} // namespace
 } // namespace fake
 
 using fake::Injected;
+using fake::kNvsEntryBytes;
+using fake::NvsHandleOf;
+using fake::NvsPath;
+using fake::NvsReady;
+using fake::NvsTransition;
+using fake::NvsUsedBytes;
 using fake::S;
+using fake::State;
 
 extern "C" {
 
@@ -1479,6 +1641,255 @@ esp_err_t temperature_sensor_get_celsius(temperature_sensor_handle_t, float* out
   }
   *out = S().die_celsius;
   return ESP_OK;
+}
+
+// --- NVS (nvs.h): the blob calls, over the model of nvs_storage.cpp
+// ---------------------------------------
+
+esp_err_t nvs_open_from_partition(const char* part_name, const char* namespace_name,
+                                  nvs_open_mode_t open_mode, nvs_handle_t* out_handle) {
+  FAKE_INJECT("nvs_open_from_partition");
+  State& s = S();
+  esp_err_t err = NvsReady();
+  if (err != ESP_OK) {
+    return err;
+  }
+  if (s.nvs_partitions.count(part_name) == 0U) {
+    return ESP_ERR_NVS_PART_NOT_FOUND;
+  }
+  if ((std::strlen(namespace_name) == 0U) ||
+      (std::strlen(namespace_name) >= NVS_NS_NAME_MAX_SIZE)) {
+    return ESP_ERR_NVS_INVALID_NAME;
+  }
+  const std::string space = std::string{part_name} + "/" + namespace_name;
+  if (s.nvs_spaces.count(space) == 0U) {
+    if (open_mode == NVS_READONLY) {
+      return ESP_ERR_NVS_NOT_FOUND;
+    }
+    if (!NvsTransition()) { // the namespace entry is a flash write
+      return ESP_FAIL;
+    }
+    s.nvs_spaces.insert(space);
+  }
+  for (std::size_t i = 0U; i < s.nvs_handles.size(); ++i) {
+    if (!s.nvs_handles[i].open) {
+      s.nvs_handles[i] =
+          State::NvsHandleRecord{true, open_mode == NVS_READWRITE, part_name, namespace_name};
+      *out_handle = static_cast<nvs_handle_t>(i + 1U);
+      return ESP_OK;
+    }
+  }
+  return ESP_ERR_NVS_NOT_ENOUGH_SPACE;
+}
+
+esp_err_t nvs_set_blob(nvs_handle_t handle, const char* key, const void* value, size_t length) {
+  FAKE_INJECT("nvs_set_blob");
+  State& s = S();
+  esp_err_t err = NvsReady();
+  const State::NvsHandleRecord* h = NvsHandleOf(handle);
+  if (err != ESP_OK) {
+    return err;
+  }
+  if (h == nullptr) {
+    return ESP_ERR_NVS_INVALID_HANDLE;
+  }
+  if (!h->write) {
+    return ESP_ERR_NVS_READ_ONLY;
+  }
+  if ((std::strlen(key) == 0U) || (std::strlen(key) >= NVS_KEY_NAME_MAX_SIZE)) {
+    return ESP_ERR_NVS_KEY_TOO_LONG;
+  }
+  const auto* bytes = static_cast<const uint8_t*>(value);
+  const std::vector<uint8_t> data(bytes, bytes + length);
+  const auto old = s.nvs_blobs.find(NvsPath(*h, key));
+  if ((old != s.nvs_blobs.end()) && old->second.is_u8) {
+    return ESP_ERR_NVS_TYPE_MISMATCH; // the key holds another type
+  }
+  if ((old != s.nvs_blobs.end()) && !old->second.damaged && !old->second.chunk_gone &&
+      (old->second.data == data)) {
+    return ESP_OK; // NVS writes nothing for an unchanged value
+  }
+  if ((NvsUsedBytes() + length) > s.nvs_capacity) {
+    return ESP_ERR_NVS_NOT_ENOUGH_SPACE; // the old version stays
+  }
+  if (!NvsTransition()) { // the new chunks: not current yet
+    return ESP_FAIL;
+  }
+  if (!NvsTransition()) { // the index item: the new version becomes current
+    return ESP_FAIL;
+  }
+  State::NvsBlob& blob = s.nvs_blobs[NvsPath(*h, key)];
+  blob.data = data;
+  blob.damaged = false;
+  blob.chunk_gone = false;
+  blob.is_u8 = false;
+  if (s.nvs_flip_next && !blob.data.empty()) {
+    s.nvs_flip_next = false;
+    blob.data[0] = static_cast<uint8_t>(~blob.data[0]);
+  }
+  if (!NvsTransition()) { // removal of the old version
+    return ESP_FAIL;
+  }
+  return ESP_OK;
+}
+
+esp_err_t nvs_get_blob(nvs_handle_t handle, const char* key, void* out_value, size_t* length) {
+  FAKE_INJECT("nvs_get_blob");
+  State& s = S();
+  esp_err_t err = NvsReady();
+  const State::NvsHandleRecord* h = NvsHandleOf(handle);
+  if (err != ESP_OK) {
+    return err;
+  }
+  if (h == nullptr) {
+    return ESP_ERR_NVS_INVALID_HANDLE;
+  }
+  const std::string path = NvsPath(*h, key);
+  const auto it = s.nvs_blobs.find(path);
+  if (it == s.nvs_blobs.end()) {
+    return ESP_ERR_NVS_NOT_FOUND;
+  }
+  if (it->second.is_u8) {
+    return ESP_ERR_NVS_TYPE_MISMATCH;
+  }
+  const std::size_t size = it->second.data.size();
+  if (out_value == nullptr) {
+    *length = size; // a size query reads the index item only, so it cannot see damage
+    return ESP_OK;
+  }
+  if (*length < size) {
+    *length = size;
+    return ESP_ERR_NVS_INVALID_LENGTH;
+  }
+  if (it->second.chunk_gone) {
+    // Storage::readMultiPageBlob: the chunk is missing, the whole blob is erased, and the length
+    // check (offset != dataSize) answers ESP_FAIL (an assert with CONFIG_NVS_ASSERT_ERROR_CHECK=y).
+    s.nvs_blobs.erase(it);
+    return ESP_FAIL;
+  }
+  if (it->second.damaged) {
+    // Page::readVariableLengthItemData: the check fails, the chunk is erased and NOT_FOUND comes
+    // back; the index item stays until the next read (or the next start) removes it.
+    it->second.chunk_gone = true;
+    return ESP_ERR_NVS_NOT_FOUND;
+  }
+  if (s.nvs_short_next && (size != 0U)) {
+    s.nvs_short_next = false; // a read that says OK with fewer bytes than the record has
+    std::memcpy(out_value, it->second.data.data(), size - 1U);
+    *length = size - 1U;
+    return ESP_OK;
+  }
+  if (size != 0U) {
+    std::memcpy(out_value, it->second.data.data(), size);
+  }
+  *length = size;
+  return ESP_OK;
+}
+
+esp_err_t nvs_set_u8(nvs_handle_t handle, const char* key, uint8_t value) {
+  FAKE_INJECT("nvs_set_u8");
+  State& s = S();
+  esp_err_t err = NvsReady();
+  const State::NvsHandleRecord* h = NvsHandleOf(handle);
+  if (err != ESP_OK) {
+    return err;
+  }
+  if (h == nullptr) {
+    return ESP_ERR_NVS_INVALID_HANDLE;
+  }
+  if (!h->write) {
+    return ESP_ERR_NVS_READ_ONLY;
+  }
+  if ((std::strlen(key) == 0U) || (std::strlen(key) >= NVS_KEY_NAME_MAX_SIZE)) {
+    return ESP_ERR_NVS_KEY_TOO_LONG;
+  }
+  const auto old = s.nvs_blobs.find(NvsPath(*h, key));
+  if ((old != s.nvs_blobs.end()) && !old->second.is_u8) {
+    return ESP_ERR_NVS_TYPE_MISMATCH;
+  }
+  if ((old != s.nvs_blobs.end()) && (old->second.data.front() == value)) {
+    return ESP_OK; // NVS writes nothing for an unchanged value
+  }
+  if ((NvsUsedBytes() + kNvsEntryBytes) > s.nvs_capacity) {
+    return ESP_ERR_NVS_NOT_ENOUGH_SPACE;
+  }
+  if (!NvsTransition()) { // one new entry (a changed value would add the removal of the old)
+    return ESP_FAIL;
+  }
+  State::NvsBlob& entry = s.nvs_blobs[NvsPath(*h, key)];
+  entry.data.assign(1U, value);
+  entry.damaged = false;
+  entry.is_u8 = true;
+  return ESP_OK;
+}
+
+esp_err_t nvs_get_u8(nvs_handle_t handle, const char* key, uint8_t* out_value) {
+  FAKE_INJECT("nvs_get_u8");
+  State& s = S();
+  const esp_err_t err = NvsReady();
+  const State::NvsHandleRecord* h = NvsHandleOf(handle);
+  if (err != ESP_OK) {
+    return err;
+  }
+  if (h == nullptr) {
+    return ESP_ERR_NVS_INVALID_HANDLE;
+  }
+  const auto it = s.nvs_blobs.find(NvsPath(*h, key));
+  if (it == s.nvs_blobs.end()) {
+    return ESP_ERR_NVS_NOT_FOUND;
+  }
+  if (!it->second.is_u8) {
+    return ESP_ERR_NVS_TYPE_MISMATCH;
+  }
+  *out_value = it->second.data.front();
+  return ESP_OK;
+}
+
+esp_err_t nvs_erase_key(nvs_handle_t handle, const char* key) {
+  FAKE_INJECT("nvs_erase_key");
+  State& s = S();
+  esp_err_t err = NvsReady();
+  const State::NvsHandleRecord* h = NvsHandleOf(handle);
+  if (err != ESP_OK) {
+    return err;
+  }
+  if (h == nullptr) {
+    return ESP_ERR_NVS_INVALID_HANDLE;
+  }
+  if (!h->write) {
+    return ESP_ERR_NVS_READ_ONLY;
+  }
+  const auto it = s.nvs_blobs.find(NvsPath(*h, key));
+  if (it == s.nvs_blobs.end()) {
+    return ESP_ERR_NVS_NOT_FOUND;
+  }
+  const bool is_u8 = it->second.is_u8;
+  if (!NvsTransition()) { // the index item (or the u8 entry) is marked erased: it is gone
+    return ESP_FAIL;
+  }
+  s.nvs_blobs.erase(it);
+  if (!is_u8 && !NvsTransition()) { // the chunks are erased
+    return ESP_FAIL;
+  }
+  return ESP_OK;
+}
+
+esp_err_t nvs_commit(nvs_handle_t handle) {
+  FAKE_INJECT("nvs_commit");
+  const esp_err_t err = NvsReady();
+  if (err != ESP_OK) {
+    return err;
+  }
+  // NVSHandleSimple::commit() of v5.5 does no flash work: every write is in flash when it returns.
+  return (NvsHandleOf(handle) != nullptr) ? ESP_OK : ESP_ERR_NVS_INVALID_HANDLE;
+}
+
+void nvs_close(nvs_handle_t handle) {
+  ++S().calls["nvs_close"];
+  State::NvsHandleRecord* h = NvsHandleOf(handle);
+  if (h != nullptr) {
+    *h = State::NvsHandleRecord{};
+  }
 }
 
 // --- time, log

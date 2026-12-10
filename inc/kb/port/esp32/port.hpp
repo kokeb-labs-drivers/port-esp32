@@ -14,6 +14,7 @@
  * | `PwmOutput` | `PwmChannel` | pwm.hpp |
  * | `CanBus` | `CanController` | can.hpp |
  * | `Watchdog` | `Watchdog` | watchdog.hpp |
+ * | `BlobStore` | `NvsBlobStore` | nvs_blob_store.hpp |
  * | `MonotonicClock` | `Clock` | time.hpp |
  * | `BusyWait` | `BusyWait` | time.hpp |
  * | `LogSink` | `LogSink` | log.hpp |
@@ -38,6 +39,7 @@
 #include "kb/port/esp32/gpio.hpp"
 #include "kb/port/esp32/i2c.hpp"
 #include "kb/port/esp32/log.hpp"
+#include "kb/port/esp32/nvs_blob_store.hpp"
 #include "kb/port/esp32/pwm.hpp"
 #include "kb/port/esp32/spi.hpp"
 #include "kb/port/esp32/spi_dma.hpp"
@@ -62,6 +64,7 @@ static_assert(std::is_constructible_v<kb::iface::MonotonicClockRef, const Clock&
 static_assert(std::is_constructible_v<kb::iface::BusyWaitRef, BusyWait&>);
 static_assert(std::is_constructible_v<kb::iface::LogSinkRef, LogSink&>);
 static_assert(std::is_constructible_v<kb::iface::WatchdogRef, Watchdog&>);
+static_assert(std::is_constructible_v<kb::iface::BlobStoreRef, NvsBlobStore&>);
 
 } // namespace kb::port::esp32
 

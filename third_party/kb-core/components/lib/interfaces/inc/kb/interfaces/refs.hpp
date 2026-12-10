@@ -28,7 +28,9 @@
 #include <type_traits>
 
 #include "kb/interfaces/adc.hpp"
+#include "kb/interfaces/blob_store.hpp"
 #include "kb/interfaces/can.hpp"
+#include "kb/interfaces/can_controller.hpp"
 #include "kb/interfaces/gpio.hpp"
 #include "kb/interfaces/i2c.hpp"
 #include "kb/interfaces/log.hpp"
@@ -671,6 +673,165 @@ private:
 
 static_assert(Watchdog<WatchdogRef>, "WatchdogRef satisfies the contract it erases");
 
+// --- CAN CONTROLLER (ADR-0042)
+// ---------------------------------------------------------------------------------------------------
+/** @brief The function table behind a CanControllerRef. */
+struct CanControllerOps {
+  kb::Status (*configure)(void* self, const CanControllerConfig& config,
+                          std::span<const CanFilter> filters,
+                          CanRxSinkRef sink) noexcept;                ///< Configure.
+  kb::Status (*start)(void* self) noexcept;                           ///< Start.
+  kb::Status (*stop)(void* self) noexcept;                            ///< Stop.
+  kb::Status (*try_send)(void* self, const CanFrame& frame) noexcept; ///< TrySend.
+  uint32_t (*tx_free)(const void* self) noexcept;                     ///< TxFree.
+  CanControllerStatus (*bus_status)(const void* self) noexcept;       ///< BusStatus.
+  kb::Status (*start_recovery)(void* self) noexcept;                  ///< StartRecovery.
+};
+
+namespace detail {
+/// The CanControllerOps of an implementation type T.
+template <CanController T>
+inline constexpr CanControllerOps kCanControllerOps{
+    .configure =
+        [](void* self, const CanControllerConfig& config, std::span<const CanFilter> filters,
+           CanRxSinkRef sink) noexcept {
+          return detail::ContextAs<T>(self).Configure(config, filters, sink);
+        },
+    .start = [](void* self) noexcept { return detail::ContextAs<T>(self).Start(); },
+    .stop = [](void* self) noexcept { return detail::ContextAs<T>(self).Stop(); },
+    .try_send =
+        [](void* self, const CanFrame& frame) noexcept {
+          return detail::ContextAs<T>(self).TrySend(frame);
+        },
+    .tx_free = [](const void* self) noexcept { return detail::ContextAs<T>(self).TxFree(); },
+    .bus_status = [](const void* self) noexcept { return detail::ContextAs<T>(self).BusStatus(); },
+    .start_recovery =
+        [](void* self) noexcept { return detail::ContextAs<T>(self).StartRecovery(); },
+};
+} // namespace detail
+
+/** @brief A non-owning, run-time chosen reference to any CanController. */
+class CanControllerRef {
+public:
+  /** @brief The referenced object (copies of a CanControllerRef refer to the same one). */
+  [[nodiscard]] const void* Context() const noexcept {
+    return self_;
+  }
+  /** @brief Refers to `can`, which must outlive the reference. */
+  template <CanController T>
+    requires(!std::same_as<std::remove_cvref_t<T>, CanControllerRef>)
+  constexpr explicit CanControllerRef(T& can) noexcept
+      : self_(&can), ops_(&detail::kCanControllerOps<T>) {
+    static_assert(CanController<T>, "the table and the context are made for the same type");
+  }
+  /** @brief CanController::Configure. */
+  [[nodiscard]] kb::Status Configure(const CanControllerConfig& config,
+                                     std::span<const CanFilter> filters,
+                                     CanRxSinkRef sink) noexcept {
+    return ops_->configure(self_, config, filters, sink);
+  }
+  /** @brief CanController::Start. */
+  [[nodiscard]] kb::Status Start() noexcept {
+    return ops_->start(self_);
+  }
+  /** @brief CanController::Stop. */
+  [[nodiscard]] kb::Status Stop() noexcept {
+    return ops_->stop(self_);
+  }
+  /** @brief CanController::TrySend. */
+  [[nodiscard]] kb::Status TrySend(const CanFrame& frame) noexcept {
+    return ops_->try_send(self_, frame);
+  }
+  /** @brief CanController::TxFree. */
+  [[nodiscard]] uint32_t TxFree() const noexcept {
+    return ops_->tx_free(self_);
+  }
+  /** @brief CanController::BusStatus. */
+  [[nodiscard]] CanControllerStatus BusStatus() const noexcept {
+    return ops_->bus_status(self_);
+  }
+  /** @brief CanController::StartRecovery. */
+  [[nodiscard]] kb::Status StartRecovery() noexcept {
+    return ops_->start_recovery(self_);
+  }
+
+private:
+  void* self_;
+  const CanControllerOps* ops_;
+};
+
+static_assert(CanController<CanControllerRef>, "CanControllerRef satisfies the contract it erases");
+
+// --- BLOB STORE (ADR-0042)
+// ---------------------------------------------------------------------------------------------------
+/** @brief The function table behind a BlobStoreRef. */
+struct BlobStoreOps {
+  kb::Result<std::size_t> (*read)(void* self, BlobKey key,
+                                  std::span<uint8_t> out) noexcept; ///< Read.
+  kb::Status (*write)(void* self, BlobKey key, std::span<const uint8_t> data,
+                      WriteGateRef gate) noexcept;                          ///< Write.
+  kb::Status (*erase)(void* self, BlobKey key, WriteGateRef gate) noexcept; ///< Erase.
+  std::size_t (*capacity)(const void* self, BlobKey key) noexcept;          ///< Capacity.
+};
+
+namespace detail {
+/// The BlobStoreOps of an implementation type T.
+template <BlobStore T>
+inline constexpr BlobStoreOps kBlobStoreOps{
+    .read =
+        [](void* self, BlobKey key, std::span<uint8_t> out) noexcept {
+          return detail::ContextAs<T>(self).Read(key, out);
+        },
+    .write =
+        [](void* self, BlobKey key, std::span<const uint8_t> data, WriteGateRef gate) noexcept {
+          return detail::ContextAs<T>(self).Write(key, data, gate);
+        },
+    .erase = [](void* self, BlobKey key,
+                WriteGateRef gate) noexcept { return detail::ContextAs<T>(self).Erase(key, gate); },
+    .capacity = [](const void* self,
+                   BlobKey key) noexcept { return detail::ContextAs<T>(self).Capacity(key); },
+};
+} // namespace detail
+
+/** @brief A non-owning, run-time chosen reference to any BlobStore. */
+class BlobStoreRef {
+public:
+  /** @brief The referenced object (copies of a BlobStoreRef refer to the same one). */
+  [[nodiscard]] const void* Context() const noexcept {
+    return self_;
+  }
+  /** @brief Refers to `store`, which must outlive the reference. */
+  template <BlobStore T>
+    requires(!std::same_as<std::remove_cvref_t<T>, BlobStoreRef>)
+  constexpr explicit BlobStoreRef(T& store) noexcept
+      : self_(&store), ops_(&detail::kBlobStoreOps<T>) {
+    static_assert(BlobStore<T>, "the table and the context are made for the same type");
+  }
+  /** @brief BlobStore::Read. */
+  [[nodiscard]] kb::Result<std::size_t> Read(BlobKey key, std::span<uint8_t> out) noexcept {
+    return ops_->read(self_, key, out);
+  }
+  /** @brief BlobStore::Write. */
+  [[nodiscard]] kb::Status Write(BlobKey key, std::span<const uint8_t> data,
+                                 WriteGateRef gate) noexcept {
+    return ops_->write(self_, key, data, gate);
+  }
+  /** @brief BlobStore::Erase. */
+  [[nodiscard]] kb::Status Erase(BlobKey key, WriteGateRef gate) noexcept {
+    return ops_->erase(self_, key, gate);
+  }
+  /** @brief BlobStore::Capacity. */
+  [[nodiscard]] std::size_t Capacity(BlobKey key) const noexcept {
+    return ops_->capacity(self_, key);
+  }
+
+private:
+  void* self_;
+  const BlobStoreOps* ops_;
+};
+
+static_assert(BlobStore<BlobStoreRef>, "BlobStoreRef satisfies the contract it erases");
+
 static_assert(
     std::is_trivially_copyable_v<I2cBusRef> && std::is_trivially_copyable_v<SpiDeviceRef> &&
         std::is_trivially_copyable_v<UartPortRef> && std::is_trivially_copyable_v<GpioOutputRef> &&
@@ -678,7 +839,10 @@ static_assert(
         std::is_trivially_copyable_v<PwmOutputRef> && std::is_trivially_copyable_v<CanBusRef> &&
         std::is_trivially_copyable_v<MonotonicClockRef> &&
         std::is_trivially_copyable_v<BusyWaitRef> && std::is_trivially_copyable_v<LogSinkRef> &&
-        std::is_trivially_copyable_v<WatchdogRef>,
+        std::is_trivially_copyable_v<WatchdogRef> &&
+        std::is_trivially_copyable_v<CanControllerRef> &&
+        std::is_trivially_copyable_v<BlobStoreRef> && std::is_trivially_copyable_v<CanRxSinkRef> &&
+        std::is_trivially_copyable_v<WriteGateRef>,
     "a *Ref is a plain pair of pointers: copying it copies the reference, never wraps it");
 
 } // namespace kb::iface

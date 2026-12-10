@@ -14,6 +14,7 @@ resource has its own bounded lock, a `kb::rtos::Mutex` taken with `TryLockFor(ti
 | `PwmChannel` | A busy flag per LEDC timer, shared by its channels | One timer change or duty write (a few 1 ms tries) | `Busy` |
 | `OutputPin`, `InputPin` | None | Register writes; one object per pin, used from one context | |
 | `Clock`, `BusyWait`, `LogSink` | None | Stateless | |
+| `NvsBlobStore` | None: one owner context, as the contract says (NVS locks inside each call) | One `Read`, `Write` or `Erase`: a few NVS calls, each bounded by NVS and the flash; the gate is asked once, in the caller's context; two stores must not share a namespace or a `scratch` buffer; `Read` can write flash | NVS's own lock waits in the SDK; the port adds no wait |
 | `Watchdog`, `System` | None: the armed phase, the reset cause and the sensor phase are lock-free atomics of the port | `Arm()` and the first temperature reading are a fixed short sequence of SDK calls, one task at a time | `Busy` for a second task meanwhile |
 
 Rules:

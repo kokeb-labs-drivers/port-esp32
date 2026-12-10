@@ -55,7 +55,7 @@ Drawn from:
   <source media="(prefers-color-scheme: dark)" srcset="port-contracts.dark.svg">
   <img src="port-contracts.svg"
     alt="Matrix of the kb-core contracts the ESP32 port implements for I2C, SPI, UART, CAN, ADC, PWM, GPIO,
-    clock, log and watchdog, each marked native, adapted, planned or not available.">
+    clock, log, watchdog and blob store, each marked native, adapted, planned or not available.">
 </picture>
 <!-- /figure -->
 
@@ -68,6 +68,7 @@ Drawn from:
 - [`inc/kb/port/esp32/gpio.hpp`](../../inc/kb/port/esp32/gpio.hpp)
 - [`inc/kb/port/esp32/i2c.hpp`](../../inc/kb/port/esp32/i2c.hpp)
 - [`inc/kb/port/esp32/log.hpp`](../../inc/kb/port/esp32/log.hpp)
+- [`inc/kb/port/esp32/nvs_blob_store.hpp`](../../inc/kb/port/esp32/nvs_blob_store.hpp)
 - [`inc/kb/port/esp32/port.hpp`](../../inc/kb/port/esp32/port.hpp)
 - [`inc/kb/port/esp32/spi.hpp`](../../inc/kb/port/esp32/spi.hpp)
 - [`inc/kb/port/esp32/time.hpp`](../../inc/kb/port/esp32/time.hpp)

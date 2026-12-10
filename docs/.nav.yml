@@ -14,6 +14,7 @@ nav:
       - CAN (TWAI): peripherals/can.md
       - Clock, delay and log: peripherals/time-log.md
       - Watchdog and system: peripherals/watchdog-system.md
+      - NVS blob store: peripherals/nvs-blob-store.md
   - DMA: dma.md
   - Error mapping: error-mapping.md
   - Thread safety: thread-safety.md
