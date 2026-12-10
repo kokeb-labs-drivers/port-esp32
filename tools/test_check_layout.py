@@ -80,6 +80,18 @@ class CheckLayout(unittest.TestCase):
         errors = self.run_tree(boundary=BOUNDARY + "  - path: src/boundary/gpio.cpp\n")
         self.assertTrue(any("boundary-files.yml" in e for e in errors), errors)
 
+    def test_bench_claim_without_a_run_record_fails(self):
+        errors = self.run_tree(add={"README.md": "ESP-IDF v5.5 (pinned, bench-verified)\n"})
+        self.assertTrue(any("README.md says bench-verified" in e for e in errors), errors)
+
+    def test_bench_claim_with_a_run_record_passes(self):
+        errors = self.run_tree(add={"README.md": "pinned, bench-verified\n", "docs/assurance/bench/runs/README.md": "",
+                                    "docs/assurance/bench/runs/2026-12-01-board.md": "run"})
+        self.assertEqual(errors, [])
+
+    def test_no_bench_claim_passes_without_a_record(self):
+        self.assertEqual(self.run_tree(add={"README.md": "pinned; no bench run yet\n"}), [])
+
     def test_this_repository_passes(self):
         root = pathlib.Path(__file__).resolve().parent.parent
         self.assertEqual(check_layout.check(root), [])

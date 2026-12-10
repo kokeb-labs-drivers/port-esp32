@@ -7,7 +7,7 @@ kb contracts run on an ESP32 with no ESP-IDF code of their own.
 | | |
 | --- | --- |
 | MCU family | Espressif ESP32, Xtensa and RISC-V |
-| SDK | ESP-IDF v5.5 (the pinned, bench-verified one) and v6.1 (builds; no bench run yet): `i2c_master`, `spi_master`, `uart`, `gpio`, `ledc`, `adc_oneshot` + `adc_cali`, `twai`, `esp_timer`, ROM delay, `esp_log` |
+| SDK | ESP-IDF v5.5 (the pinned one) and v6.1 (builds; no bench run of either yet): `i2c_master`, `spi_master`, `uart`, `gpio`, `ledc`, `adc_oneshot` + `adc_cali`, `twai`, `esp_timer`, ROM delay, `esp_log` |
 | Namespace / CMake target / component | `kb::port::esp32` / `kb::port_esp32` / `kb_port_esp32` |
 | Include root | `kb/port/esp32/` (`#include "kb/port/esp32/port.hpp"`) |
 | C++ | ISO C++20; no heap after start-up (a DMA SPI host allocates its DMA buffer once in `EnsureReady()`), no exceptions, no RTTI, no virtual functions |

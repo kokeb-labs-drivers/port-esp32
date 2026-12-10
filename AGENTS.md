@@ -1,7 +1,7 @@
 # AGENTS.md
 
 port-esp32: kb-core's contracts (`kb::iface`) over ESP-IDF for every ESP32 target, namespace
-`kb::port::esp32`, component `kb_port_esp32`; it builds with ESP-IDF v5.5 (pinned, bench-verified) and v6.1. It follows the
+`kb::port::esp32`, component `kb_port_esp32`; it builds with ESP-IDF v5.5 (pinned) and v6.1. It follows the
 [Kokeb Labs engineering standard](https://github.com/kokeb-labs/.github/blob/main/standards/README.md) and the
 handbook at level `high` (`.kokeb/handbook.yml`).
 

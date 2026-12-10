@@ -10,7 +10,9 @@ Rules (the allow-lists are in tools/layout.yml, every entry with its reason):
      under boundary_extra;
   4. every allow-list entry names a file that exists, and a header_only entry has no source (so it is removed
      when the source is added);
-  5. deviations/boundary-files.yml lists exactly the files of src/boundary/.
+  5. deviations/boundary-files.yml lists exactly the files of src/boundary/;
+  6. no document says "bench-verified" while docs/assurance/bench/runs/ holds no run record (a file besides
+     its README.md).
 A file named after two components (adc_pwm.cpp, esp32_bus_boundary.cpp) matches no rule, so the combined-file
 pattern cannot come back.
 SPDX-License-Identifier: MIT
@@ -18,11 +20,13 @@ Copyright (c) 2026 The port-esp32 authors
 """
 import argparse
 import pathlib
+import re
 import sys
 
 import yaml
 
 HEADERS = "inc/kb/port/esp32"
+BENCH_CLAIM = re.compile(r"bench[- ]verified", re.IGNORECASE)
 
 
 def check(root: pathlib.Path) -> list:
@@ -71,6 +75,14 @@ def check(root: pathlib.Path) -> list:
     if listed != on_disk:
         errors.append("deviations/boundary-files.yml and the files of src/boundary/ differ: "
                       f"only listed {sorted(listed - on_disk)}, only on disk {sorted(on_disk - listed)}")
+    runs = root / "docs" / "assurance" / "bench" / "runs"
+    recorded = runs.is_dir() and any(p.name != "README.md" for p in runs.iterdir())
+    if not recorded:
+        documents = [root / "AGENTS.md", root / "README.md", root / "CHANGELOG.md"] + sorted((root / "docs").rglob("*.md"))
+        for path in documents:
+            if path.is_file() and BENCH_CLAIM.search(path.read_text()):
+                errors.append(f"{path.relative_to(root).as_posix()} says bench-verified, but docs/assurance/bench/runs/ "
+                              f"holds no run record (say pinned, or add the record)")
     return errors
 
 

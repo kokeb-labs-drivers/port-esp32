@@ -98,4 +98,4 @@ by `tests/test_can_v6.cpp` over a fake of the node API; none of it has run on ha
 | Interrupt | `ESP_INTR_FLAG_LEVEL1` | `intr_priority` 1, the same level. The callbacks are `IRAM_ATTR` (required when `CONFIG_TWAI_ISR_CACHE_SAFE` is set) |
 
 Not verified on hardware: that a frame sent on v6 arrives on a real bus, the bit timing against an analyser, bus-off
-recovery on a real transceiver, the receive queue under load. The v5.5 CAN path has run on hardware; the v6 path has not.
+recovery on a real transceiver, the receive queue under load. Neither the v5.5 nor the v6 CAN path has run on hardware (docs/targets.md, docs/testing.md; no record in docs/assurance/bench/runs/).
