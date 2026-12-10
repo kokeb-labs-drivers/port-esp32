@@ -599,6 +599,8 @@
       
         
       
+        
+      
     
     
     
@@ -1151,6 +1153,23 @@
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
+<li><code>NvsBlobStore</code> (<code>nvs_blob_store.hpp</code>, docs/peripherals/nvs-blob-store.md): records that survive a reset in the
+  ESP-IDF non-volatile storage, as <code>kb::iface::BlobStore</code> (kb-core ADR-0042). One NVS blob per key (NVS key <code>k</code> and
+  four hex digits) and one marker entry per written key (<code>m</code> and the same digits, a u8) in one namespace of one
+  partition, the record bytes as given; a static table of keys with their capacities and a static read-back buffer,
+  no heap, no exceptions, no wait of its own. <code>Write</code> and <code>Erase</code> ask the caller's <code>WriteGate</code> once, before the NVS
+  calls (a shut gate changes nothing; <code>nvs_commit</code> writes nothing in v5.5.6 and v6.1.1 and is not asked again),
+  read the result back, and leave the old record or the new one after a power cut at any instant (NVS's
+  versioned blobs, argued from its source; no second copy of the port's own, and the page says why). The marker
+  is set before the first blob write and erased after the blob, so a key whose record was written and is gone
+  reads <code>CrcMismatch</code>, never <code>Empty</code> ("never written"): a HAL refuses to energise on both. Every NVS error code is
+  mapped (<code>MapNvsErr()</code>): damaged data <code>CrcMismatch</code>, no room <code>Full</code>, NVS not initialised <code>NotReady</code>, a second
+  read of a damaged blob <code>Fault</code> (<code>ESP_FAIL</code>). <code>nvs_flash_init()</code> stays the application's call. Host tests over a
+  fake of NVS that models its blob versions, its handling of damaged data and power cuts: the state after a cut
+  at every flash transition of a write and an erase, the gate ask, size limits, the marker, a damaged blob, NVS
+  not initialised, a full partition, every NVS error at every step, and the kb-core <code>BlobStore</code> scenario run on
+  this store and on <code>FakeBlobStore</code>. The self-test example keeps a boot counter in it. <code>nvs_flash</code> is a required
+  component.</li>
 <li><code>Watchdog</code> (<code>watchdog.hpp</code>, docs/peripherals/watchdog-system.md): the ESP-IDF task watchdog as <code>kb::iface::Watchdog</code>.
   <code>Arm()</code> sets the timeout (panic on a missed kick) and subscribes the calling task, <code>Kick()</code> is refused and counted
   before a successful <code>Arm()</code> (nothing is called) and from a task the TWDT does not watch; the armed phase and window
@@ -1192,7 +1211,13 @@
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
-<li>The pinned kb-core copy is at kb-core's main at d4d8596 (was 3c42e5f, 31 commits earlier).</li>
+<li>
+<p>The pinned kb-core copy moves from v0.1.0-rc.3 to v0.1.0-rc.4 (the <code>BlobStore</code> and <code>CanController</code> contracts,
+  ADR-0042).</p>
+</li>
+<li>
+<p>The pinned kb-core copy is at kb-core's main at d4d8596 (was 3c42e5f, 31 commits earlier).</p>
+</li>
 <li>SPI with DMA: every DMA transaction carries <code>SPI_TRANS_DMA_BUFFER_ALIGN_MANUAL</code>, so ESP-IDF refuses instead of
   allocating a bounce buffer; nothing is allocated per transfer on any target. Breaking on the ESP32-P4: a DMA
   receive whose length is not a whole number of 64-byte cache lines is refused with <code>InvalidArgument</code> (before, ESP-IDF

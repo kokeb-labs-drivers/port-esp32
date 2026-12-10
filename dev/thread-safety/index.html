@@ -601,6 +601,8 @@
       
         
       
+        
+      
     
     
     
@@ -963,6 +965,12 @@ resource has its own bounded lock, a <code>kb::rtos::Mutex</code> taken with <co
 <td>None</td>
 <td>Stateless</td>
 <td></td>
+</tr>
+<tr>
+<td><code>NvsBlobStore</code></td>
+<td>None: one owner context, as the contract says (NVS locks inside each call)</td>
+<td>One <code>Read</code>, <code>Write</code> or <code>Erase</code>: a few NVS calls, each bounded by NVS and the flash; the gate is asked once, in the caller's context; two stores must not share a namespace or a <code>scratch</code> buffer; <code>Read</code> can write flash</td>
+<td>NVS's own lock waits in the SDK; the port adds no wait</td>
 </tr>
 <tr>
 <td><code>Watchdog</code>, <code>System</code></td>

@@ -601,6 +601,8 @@
       
         
       
+        
+      
     
     
     
@@ -1186,6 +1188,12 @@ bare <code>kb::Status</code>. <code>ESP_FAIL</code> (-1) appears as <code>0xFFFF
 <td>ISR service installed by the application, callback not in IRAM</td>
 <td><code>Unsupported</code></td>
 <td>Detail <code>ESP_ERR_NOT_SUPPORTED</code>; see <code>InputConfig::foreign_isr_service_ok</code></td>
+</tr>
+<tr>
+<td>NVS blob store</td>
+<td>An NVS error code (0x1101 to 0x1119)</td>
+<td>per code, see the table</td>
+<td><code>MapNvsErr()</code>: a missing key is <code>Empty</code> when its marker is missing too and <code>CrcMismatch</code> when the marker is set, damaged data <code>CrcMismatch</code>, no room <code>Full</code>, NVS not initialised <code>NotReady</code>; a step of a write or erase that reports <code>Empty</code> or <code>CrcMismatch</code> is <code>Fault</code> (<a href="../peripherals/nvs-blob-store/#error-mapping">NVS blob store</a>)</td>
 </tr>
 <tr>
 <td>Lock waits</td>

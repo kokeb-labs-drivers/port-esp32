@@ -601,6 +601,8 @@
       
         
       
+        
+      
     
     
     
@@ -1340,7 +1342,7 @@
 <td>ESP-IDF</td>
 <td>v5.5 (<code>release/v5.5</code>; CI image <code>espressif/idf:v5.5.6@sha256:bf72fe7a15c22849a9a94147301165a545fb8905d97c176cf748e3e4614cac84</code>, set in <code>ci-cmake-matrix.yml</code>)</td>
 <td>The user's ESP-IDF install</td>
-<td>Every peripheral driver, FreeRTOS, esp_timer, esp_log, the task watchdog, esp_system, the temperature sensor</td>
+<td>Every peripheral driver, FreeRTOS, esp_timer, esp_log, the task watchdog, esp_system, the temperature sensor, <code>nvs_flash</code> (NVS blobs)</td>
 <td>See "ESP-IDF anomalies" below</td>
 </tr>
 <tr>
@@ -1430,6 +1432,11 @@ behaviour.</p>
 <td>Per-timer records; a shared timer keeps one frequency; the duty is clamped to 2^bits</td>
 </tr>
 <tr>
+<td>NVS</td>
+<td><code>nvs_commit()</code> does no flash work in <code>NVSHandleSimple</code> (v5.5); a blob write is in flash when <code>nvs_set_blob</code> returns. A blob whose data check fails has its chunk erased by the read that finds it (<code>ESP_ERR_NVS_NOT_FOUND</code>), the next read removes the blob and returns <code>ESP_FAIL</code> (an assert with <code>CONFIG_NVS_ASSERT_ERROR_CHECK=y</code>), and NVS then reports the key missing; an item whose header fails is removed when NVS starts. A read can therefore write flash</td>
+<td>The gate is asked once, before the open (the commit is not asked again); a marker entry per key tells "never written" (<code>Empty</code>) from "written and lost" (<code>CrcMismatch</code>); <code>Read</code> is for boot or idle (docs/peripherals/nvs-blob-store.md, "A lost record")</td>
+</tr>
+<tr>
 <td>GPIO</td>
 <td><code>gpio_reset_pin</code> disables the output and enables the pull-up; <code>gpio_config</code> drives the latch's 0 first</td>
 <td>Release drives a safe level and leaves the pin an output; the level is written before the direction</td>
@@ -1481,7 +1488,7 @@ was taken from and the SHA-256 of every file:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>main</code> (no release tag yet)</td>
+<td><code>v0.1.0-rc.4</code></td>
 <td>see <code>third_party/kb-core.lock</code></td>
 <td><code>utils</code>, <code>rtos</code> (FreeRTOS backend on target, none backend on the host), <code>interfaces</code>, <code>dma</code> (and its host DMA-and-cache model for the conformance tests)</td>
 </tr>
