@@ -105,6 +105,9 @@ void SpiDmaExhausted(bool on);
 void SpiDmaLost(bool on);
 /** @brief What esp_ptr_dma_capable answers (default true). */
 void DmaCapable(bool on);
+/** @brief esp_ptr_dma_capable answers true only for addresses from `first` to `last` (both
+ *         included); nullptr, nullptr removes the limit. Reset() removes it. */
+void DmaCapableRange(const void* first, const void* last);
 /** @brief What esp_ptr_internal answers (default true). */
 void InternalAll(bool on);
 /** @brief esp_cache_msync calls and the flags of the last. */

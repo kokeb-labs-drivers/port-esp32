@@ -28,3 +28,30 @@ KB_TEST("dma v6: memory is usable when start and length are whole words and cach
   fake::DmaCapable(false);
   KB_CHECK(!usable(0U, 128U)); // not DMA-capable RAM
 }
+
+KB_TEST("dma v6: the last byte must be DMA-capable too, not only the first") {
+  Fresh();
+  alignas(64) std::array<uint8_t, 256> block{};
+  fake::CacheAlign(0U);
+  fake::DmaCapableRange(block.data(), block.data() + 127U); // the first half only
+  KB_CHECK(esp::DmaMemoryUsable(std::span<const uint8_t>(block).subspan(0U, 128U)));
+  KB_CHECK(!esp::DmaMemoryUsable(std::span<const uint8_t>(block).subspan(0U, 132U)));
+  KB_CHECK(!esp::DmaMemoryUsable(std::span<const uint8_t>(block).subspan(128U, 64U)));
+  fake::DmaCapableRange(nullptr, nullptr);
+  KB_CHECK(esp::DmaMemoryUsable(std::span<const uint8_t>(block).subspan(0U, 132U)));
+}
+
+KB_TEST("dma v6: a cache line below the word size changes nothing, and 128 bytes is a unit") {
+  Fresh();
+  alignas(128) std::array<uint8_t, 512> block{};
+  const auto usable = [&block](std::size_t offset, std::size_t length) {
+    return esp::DmaMemoryUsable(std::span<const uint8_t>(block).subspan(offset, length));
+  };
+  fake::CacheAlign(2U); // not a real line: below the word, the word rule stays
+  KB_CHECK(usable(4U, 8U));
+  KB_CHECK(!usable(2U, 8U));
+  fake::CacheAlign(128U);
+  KB_CHECK(usable(128U, 256U));
+  KB_CHECK(!usable(64U, 128U));
+  KB_CHECK(!usable(0U, 192U));
+}

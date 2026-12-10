@@ -158,6 +158,8 @@ struct State {
   std::array<bool, 8> spi_queued{};
   std::array<spi_transaction_t*, 8> spi_queued_trans{};
   bool dma_capable{true};
+  const void* dma_first{nullptr}; // when set, only addresses from dma_first to dma_last are capable
+  const void* dma_last{nullptr};
   bool internal_all{true};
   uint32_t cache_syncs{0U};
   int cache_last_flags{0};
@@ -541,6 +543,10 @@ void SpiDmaLost(bool on) {
 }
 void DmaCapable(bool on) {
   S().dma_capable = on;
+}
+void DmaCapableRange(const void* first, const void* last) {
+  S().dma_first = first;
+  S().dma_last = last;
 }
 void InternalAll(bool on) {
   S().internal_all = on;
@@ -1031,7 +1037,8 @@ esp_err_t esp_cache_get_alignment(uint32_t, size_t* out_alignment) {
   return ESP_OK;
 }
 bool esp_ptr_dma_capable(const void* p) {
-  return (p != nullptr) && S().dma_capable;
+  const bool in_range = (S().dma_first == nullptr) || ((p >= S().dma_first) && (p <= S().dma_last));
+  return (p != nullptr) && S().dma_capable && in_range;
 }
 bool esp_ptr_internal(const void* p) {
   return (p != nullptr) && S().internal_all;

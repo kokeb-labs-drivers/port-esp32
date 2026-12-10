@@ -28,30 +28,21 @@ namespace kb::port::esp32::sdk {
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
 namespace {
 constexpr std::size_t kDmaAlignmentBytes = 4U; // the GDMA and SPI DMA descriptor rule
-// The least common multiple of two alignments (esp_dma_is_buffer_alignment_satisfied did the same
-// with hal_utils_calc_lcm); a cache line of 0 (none) is taken as 1 byte: it adds nothing.
-[[nodiscard]] std::size_t Lcm(std::size_t a, std::size_t b) noexcept {
-  std::size_t x = a;
-  std::size_t y = b;
-  while (y != 0U) {
-    const std::size_t rest = x % y;
-    x = y;
-    y = rest;
-  }
-  return (x == 0U) ? 0U : ((a / x) * b);
-}
 } // namespace
 
 bool DmaMemoryUsable(std::span<const uint8_t> memory) noexcept {
   // v5.5's rule for internal RAM, rebuilt: first and last byte DMA-capable, start and length whole
-  // multiples of lcm(DMA alignment, cache line of DMA-capable internal RAM).
+  // multiples of lcm(DMA alignment, cache line of DMA-capable internal RAM). A cache line is a
+  // power of two (16, 32, 64, 128) or 0 (none), so 4 divides it or it divides 4: the lcm is the
+  // larger of the two. An empty span is refused here too: it only guards `size - 1` (the
+  // platform-free DmaMemoryUsable has refused it before this is called).
   const uint8_t* const base = memory.data();
   std::size_t cache = 0U;
   bool usable = !memory.empty() && esp_ptr_dma_capable(base) &&
                 esp_ptr_dma_capable(base + (memory.size() - 1U)) &&
                 (esp_cache_get_alignment(MALLOC_CAP_DMA, &cache) == ESP_OK);
   if (usable) {
-    const std::size_t unit = Lcm(kDmaAlignmentBytes, (cache == 0U) ? 1U : cache);
+    const std::size_t unit = (cache > kDmaAlignmentBytes) ? cache : kDmaAlignmentBytes;
     usable = ((std::bit_cast<std::uintptr_t>(base) % unit) == 0U) && ((memory.size() % unit) == 0U);
   }
   return usable;

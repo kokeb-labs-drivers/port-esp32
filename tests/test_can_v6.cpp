@@ -63,6 +63,16 @@ KB_TEST(
   KB_CHECK_EQ(fake::Calls("twai_new_node_onchip"), 8U); // refused before the SDK
 }
 
+KB_TEST("can v6: the node gets the pins, unlimited retransmission and interrupt level 1") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(fake::TwaiTxPin(), 21);
+  KB_CHECK_EQ(fake::TwaiRxPin(), 22);
+  KB_CHECK_EQ(fake::TwaiRetryCount(), -1); // retransmit until acknowledged, as v5.5
+  KB_CHECK_EQ(fake::TwaiInterruptPriority(), 1);
+}
+
 KB_TEST("can v6: a second owner and every setup failure leave nothing behind") {
   Fresh();
   esp::CanController can{Config()};
