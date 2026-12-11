@@ -5,6 +5,7 @@
 #ifndef KB_FAKE_ESP_IDF_CONTROL_HPP
 #define KB_FAKE_ESP_IDF_CONTROL_HPP
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -104,6 +105,9 @@ void SpiDmaExhausted(bool on);
 void SpiDmaLost(bool on);
 /** @brief What esp_ptr_dma_capable answers (default true). */
 void DmaCapable(bool on);
+/** @brief esp_ptr_dma_capable answers true only for addresses from `first` to `last` (both
+ *         included); nullptr, nullptr removes the limit. Reset() removes it. */
+void DmaCapableRange(const void* first, const void* last);
 /** @brief What esp_ptr_internal answers (default true). */
 void InternalAll(bool on);
 /** @brief esp_cache_msync calls and the flags of the last. */
@@ -160,6 +164,7 @@ bool AdcStreamFrame(std::span<const uint8_t> bytes);
 
 // --- TWAI
 // ---------------------------------------------------------------------------------------------
+#ifndef KB_FAKE_IDF_V6
 void TwaiState(twai_state_t state);
 /** @brief After twai_initiate_recovery_v2, this many status reads say RECOVERING, then STOPPED. */
 void TwaiRecoveryReads(uint32_t reads);
@@ -167,6 +172,57 @@ void TwaiFeed(const twai_message_t& message);
 [[nodiscard]] const std::vector<twai_message_t>& TwaiSent();
 [[nodiscard]] uint32_t TwaiBitrateQuanta();
 [[nodiscard]] int TwaiHandlesAlive();
+#else
+// ESP-IDF 6 node API (the fake calls the port's callbacks directly, as the interrupt would).
+/** @brief A frame the port handed to twai_node_transmit, as read at that call. */
+struct TwaiSentFrame {
+  uint32_t id{0U};
+  bool extended{false};
+  bool remote{false};
+  uint16_t dlc{0U};
+  uint32_t buffer_len{0U};
+  std::array<uint8_t, 8> data{};
+};
+/** @brief The hardware's error state changes (on_state_change runs when the node is enabled). */
+void TwaiNodeState(twai_error_state_t state);
+/** @brief After twai_node_recover, this many get_info calls say BUS_OFF, then the node is ACTIVE.
+ */
+void TwaiRecoveryReads(uint32_t reads);
+/** @brief A frame arrives: on_rx_done runs, which takes it with twai_node_receive_from_isr. */
+void TwaiFeed(uint32_t id, bool extended, bool remote, uint16_t dlc, std::span<const uint8_t> data,
+              bool fd = false);
+/** @brief The oldest frame the SDK holds is done: on_tx_done runs with its pointer. */
+void TwaiFinishTx(bool success);
+/** @brief TEC, REC and the bus-error count the SDK reports (a new node reports 0; an enable
+ *         clears the counters, a recover clears the bus-error count). */
+void TwaiErrors(uint16_t tec, uint16_t rec, uint32_t bus_errors);
+/** @brief Replace the user pointer the SDK hands to the callbacks (a port must not rely on it). */
+void TwaiUserContext(void* context);
+/** @brief Frames as each twai_node_transmit call read them. */
+[[nodiscard]] const std::vector<TwaiSentFrame>& TwaiSent();
+/** @brief Frames as the hardware started them: a frame in an idle node at once, a queued one when
+ *         the one before it is done or, after a bus-off, when the recovery ends. */
+[[nodiscard]] const std::vector<TwaiSentFrame>& TwaiWire();
+/** @brief twai_node_transmit_wait_all_done answers OK although frames are still held (the SDK's
+ *         idle bit is set late, through the timer task). The port must not depend on it. */
+void TwaiLateIdle(bool on);
+/** @brief The timeout argument of the last twai_node_transmit (-99 before any). */
+[[nodiscard]] int TwaiLastTransmitTimeout();
+/** @brief The frame at the front of the SDK queue as it reads now (the hardware reads it live). */
+[[nodiscard]] TwaiSentFrame TwaiHeld();
+/** @brief The tick count of the last receive on a queue the port made (xQueueReceive). */
+[[nodiscard]] uint32_t QueueLastTicks();
+[[nodiscard]] int TwaiRetryCount();
+[[nodiscard]] int TwaiInterruptPriority();
+[[nodiscard]] int TwaiTxPin();
+[[nodiscard]] int TwaiRxPin();
+[[nodiscard]] std::size_t TwaiInFlight(); ///< Frames the SDK holds a pointer to.
+[[nodiscard]] uint32_t TwaiBitrate();
+[[nodiscard]] uint32_t TwaiDepth();
+[[nodiscard]] bool TwaiSelfTest();
+[[nodiscard]] bool TwaiListenOnly();
+[[nodiscard]] int TwaiNodesAlive();
+#endif
 
 // --- system: reset reason, restart, task watchdog, die temperature
 // ---------------------------------------

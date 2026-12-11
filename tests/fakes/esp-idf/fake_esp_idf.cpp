@@ -16,12 +16,17 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
 struct fake_queue {
-  int id;
+  int id{0};
+  bool generic{false}; // a queue the port created (xQueueCreate), not the UART driver's
+  std::size_t item_size{0U};
+  std::size_t length{0U};
+  std::deque<std::vector<uint8_t>> items;
 };
 struct i2c_master_bus_t {
   int id;
@@ -44,6 +49,32 @@ struct adc_cali_scheme_t {
 struct twai_obj_t {
   int id;
 };
+#ifdef KB_FAKE_IDF_V6
+struct twai_node_base {
+  bool exists{false};
+  // One state, as in the SDK: a node that is not enabled (new, disabled) is BUS_OFF, like one that
+  // went bus-off. Enable, disable, delete and callback registration all key on it.
+  twai_error_state_t state{TWAI_ERROR_BUS_OFF};
+  uint16_t tec{0U};
+  uint16_t rec{0U};
+  uint32_t bus_err{0U};
+  int8_t retry_cnt{0};
+  int intr_priority{0};
+  int tx_pin{0};
+  int rx_pin{0};
+  twai_event_callbacks_t cbs{};
+  void* user_ctx{nullptr};
+  uint32_t bitrate{0U};
+  uint32_t depth{0U};
+  bool self_test{false};
+  bool listen_only{false};
+  uint32_t recovery_left{0U};
+  // The SDK keeps the caller's frame until it is done. The front is in the hardware buffer, the
+  // rest wait in the SDK's queue.
+  std::deque<const twai_frame_t*> in_flight;
+  twai_frame_t rx_current{};
+};
+#endif
 
 namespace fake {
 namespace {
@@ -126,7 +157,10 @@ struct State {
   bool spi_dma_lost{false};
   std::array<bool, 8> spi_queued{};
   std::array<spi_transaction_t*, 8> spi_queued_trans{};
+  TickType_t queue_last_ticks{0U}; // the wait of the last receive on a queue of the port
   bool dma_capable{true};
+  const void* dma_first{nullptr}; // when set, only addresses from dma_first to dma_last are capable
+  const void* dma_last{nullptr};
   bool internal_all{true};
   uint32_t cache_syncs{0U};
   int cache_last_flags{0};
@@ -175,6 +209,7 @@ struct State {
   std::array<adc_cali_scheme_t, 32> calis{};
   int calis_alive{0};
   // TWAI
+#ifndef KB_FAKE_IDF_V6
   std::array<twai_obj_t, 2> twai{};
   int twai_alive{0};
   twai_state_t twai_state{TWAI_STATE_STOPPED};
@@ -183,6 +218,17 @@ struct State {
   std::deque<twai_message_t> twai_rx;
   std::vector<twai_message_t> twai_tx;
   uint32_t twai_quanta{0U};
+#else
+  std::array<twai_node_base, 2> tnodes{};
+  int tnodes_alive{0};
+  uint32_t tnode_recovery_reads{2U};
+  std::vector<fake::TwaiSentFrame> tnode_sent; // as read by each twai_node_transmit call
+  bool tnode_late_idle{false}; // wait_all_done answers OK while frames are still held
+  int tnode_last_tx_timeout{-99};
+  std::vector<fake::TwaiSentFrame> tnode_wire; // as the hardware started each frame
+  std::vector<uint8_t> tnode_rx_data;
+#endif
+  std::vector<std::unique_ptr<fake_queue>> rtos_queues; // xQueueCreate
   // system
   esp_reset_reason_t reset_reason{ESP_RST_POWERON};
   bool twdt_init{true};
@@ -501,6 +547,10 @@ void SpiDmaLost(bool on) {
 void DmaCapable(bool on) {
   S().dma_capable = on;
 }
+void DmaCapableRange(const void* first, const void* last) {
+  S().dma_first = first;
+  S().dma_last = last;
+}
 void InternalAll(bool on) {
   S().internal_all = on;
 }
@@ -646,6 +696,7 @@ int AdcUnitsAlive() {
 int AdcCalisAlive() {
   return S().calis_alive;
 }
+#ifndef KB_FAKE_IDF_V6
 void TwaiState(twai_state_t state) {
   S().twai_state = state;
 }
@@ -664,6 +715,137 @@ uint32_t TwaiBitrateQuanta() {
 int TwaiHandlesAlive() {
   return S().twai_alive;
 }
+#else
+namespace {
+twai_node_base& Node() {
+  return S().tnodes[0];
+}
+TwaiSentFrame Snapshot(const twai_frame_t& frame) {
+  TwaiSentFrame sent{};
+  sent.id = frame.header.id;
+  sent.extended = frame.header.ide != 0U;
+  sent.remote = frame.header.rtr != 0U;
+  sent.dlc = frame.header.dlc;
+  sent.buffer_len = static_cast<uint32_t>(frame.buffer_len);
+  for (std::size_t i = 0U; (i < frame.buffer_len) && (i < sent.data.size()); ++i) {
+    sent.data[i] = frame.buffer[i]; // the SDK reads the caller's buffer when the frame starts
+  }
+  return sent;
+}
+// The front frame of the queue goes into the hardware buffer.
+void StartFront(twai_node_base& n) {
+  if (!n.in_flight.empty()) {
+    S().tnode_wire.push_back(Snapshot(*n.in_flight.front()));
+  }
+}
+void SetState(twai_node_base& n, twai_error_state_t to) {
+  const twai_error_state_t from = n.state;
+  n.state = to;
+  if (n.cbs.on_state_change != nullptr) {
+    const twai_state_change_event_data_t e{from, to};
+    n.cbs.on_state_change(&n, &e, n.user_ctx);
+  }
+  if ((from == TWAI_ERROR_BUS_OFF) && (to == TWAI_ERROR_ACTIVE)) {
+    // As the SDK's interrupt: the frame in the hardware buffer when the node went bus-off is
+    // forgotten with no callback; what waits in the queue is started now.
+    if (!n.in_flight.empty()) {
+      n.in_flight.pop_front();
+    }
+    StartFront(n);
+  }
+}
+} // namespace
+void TwaiNodeState(twai_error_state_t state) {
+  SetState(Node(), state);
+}
+void TwaiRecoveryReads(uint32_t reads) {
+  S().tnode_recovery_reads = reads;
+}
+void TwaiErrors(uint16_t tec, uint16_t rec, uint32_t bus_errors) {
+  Node().tec = tec;
+  Node().rec = rec;
+  Node().bus_err = bus_errors;
+}
+void TwaiUserContext(void* context) {
+  Node().user_ctx = context;
+}
+void TwaiFeed(uint32_t id, bool extended, bool remote, uint16_t dlc, std::span<const uint8_t> data,
+              bool fd) {
+  twai_node_base& n = Node();
+  n.rx_current = twai_frame_t{};
+  n.rx_current.header.id = id;
+  n.rx_current.header.ide = extended ? 1U : 0U;
+  n.rx_current.header.rtr = remote ? 1U : 0U;
+  n.rx_current.header.fdf = fd ? 1U : 0U;
+  n.rx_current.header.dlc = dlc;
+  if (n.cbs.on_rx_done != nullptr) {
+    S().tnode_rx_data.assign(data.begin(), data.end());
+    const twai_rx_done_event_data_t e{};
+    n.cbs.on_rx_done(&n, &e, n.user_ctx);
+  }
+}
+void TwaiFinishTx(bool success) {
+  twai_node_base& n = Node();
+  // A bus-off node completes nothing: its hardware buffer is cleared without an interrupt.
+  if (!n.in_flight.empty() && (n.state != TWAI_ERROR_BUS_OFF)) {
+    const twai_tx_done_event_data_t e{success, n.in_flight.front()};
+    if (n.cbs.on_tx_done != nullptr) {
+      n.cbs.on_tx_done(&n, &e, n.user_ctx);
+    }
+    n.in_flight.pop_front();
+    StartFront(n);
+  }
+}
+const std::vector<TwaiSentFrame>& TwaiSent() {
+  return S().tnode_sent;
+}
+const std::vector<TwaiSentFrame>& TwaiWire() {
+  return S().tnode_wire;
+}
+void TwaiLateIdle(bool on) {
+  S().tnode_late_idle = on;
+}
+int TwaiLastTransmitTimeout() {
+  return S().tnode_last_tx_timeout;
+}
+TwaiSentFrame TwaiHeld() {
+  const twai_node_base& n = Node();
+  return n.in_flight.empty() ? TwaiSentFrame{} : Snapshot(*n.in_flight.front());
+}
+uint32_t QueueLastTicks() {
+  return S().queue_last_ticks;
+}
+int TwaiRetryCount() {
+  return Node().retry_cnt;
+}
+int TwaiInterruptPriority() {
+  return Node().intr_priority;
+}
+int TwaiTxPin() {
+  return Node().tx_pin;
+}
+int TwaiRxPin() {
+  return Node().rx_pin;
+}
+std::size_t TwaiInFlight() {
+  return Node().in_flight.size();
+}
+uint32_t TwaiBitrate() {
+  return Node().bitrate;
+}
+uint32_t TwaiDepth() {
+  return Node().depth;
+}
+bool TwaiSelfTest() {
+  return Node().self_test;
+}
+bool TwaiListenOnly() {
+  return Node().listen_only;
+}
+int TwaiNodesAlive() {
+  return S().tnodes_alive;
+}
+#endif
 const std::string& LastLog() {
   return S().log;
 }
@@ -729,8 +911,75 @@ extern "C" {
 
 // --- FreeRTOS
 // --------------------------------------------------------------------------------------
-BaseType_t xQueueReceive(QueueHandle_t, void* item, TickType_t) {
+namespace {
+bool IsPortQueue(QueueHandle_t queue) {
+  for (const auto& q : S().rtos_queues) {
+    if (q.get() == queue) {
+      return true;
+    }
+  }
+  return false;
+}
+bool QueuePush(QueueHandle_t queue, const void* item, const char* name) {
   esp_err_t err = ESP_OK;
+  if (Injected(name, err) || (queue->items.size() >= queue->length)) {
+    return false;
+  }
+  const auto* const bytes = static_cast<const uint8_t*>(item);
+  queue->items.emplace_back(bytes, bytes + queue->item_size);
+  return true;
+}
+} // namespace
+QueueHandle_t xQueueCreate(UBaseType_t length, UBaseType_t item_size) {
+  esp_err_t err = ESP_OK;
+  if (Injected("xQueueCreate", err)) {
+    return nullptr;
+  }
+  S().rtos_queues.push_back(std::make_unique<fake_queue>());
+  fake_queue& q = *S().rtos_queues.back();
+  q.generic = true;
+  q.length = length;
+  q.item_size = item_size;
+  return &q;
+}
+QueueHandle_t xQueueCreateStatic(UBaseType_t length, UBaseType_t item_size, uint8_t* storage,
+                                 StaticQueue_t* control) {
+  esp_err_t err = ESP_OK;
+  if (Injected("xQueueCreateStatic", err) || (storage == nullptr) || (control == nullptr)) {
+    return nullptr;
+  }
+  S().rtos_queues.push_back(std::make_unique<fake_queue>());
+  fake_queue& q = *S().rtos_queues.back();
+  q.generic = true;
+  q.length = length;
+  q.item_size = item_size;
+  return &q;
+}
+BaseType_t xQueueSend(QueueHandle_t queue, const void* item, TickType_t) {
+  return QueuePush(queue, item, "xQueueSend") ? pdTRUE : pdFALSE;
+}
+BaseType_t xQueueSendFromISR(QueueHandle_t queue, const void* item, BaseType_t* woken) {
+  *woken = pdFALSE;
+  return QueuePush(queue, item, "xQueueSendFromISR") ? pdTRUE : pdFALSE;
+}
+void vQueueDelete(QueueHandle_t queue) {
+  auto& all = S().rtos_queues;
+  all.erase(
+      std::remove_if(all.begin(), all.end(),
+                     [queue](const std::unique_ptr<fake_queue>& q) { return q.get() == queue; }),
+      all.end());
+}
+BaseType_t xQueueReceive(QueueHandle_t queue, void* item, TickType_t ticks) {
+  esp_err_t err = ESP_OK;
+  if (IsPortQueue(queue)) {
+    S().queue_last_ticks = ticks;
+    if (Injected("xQueueReceive", err) || queue->items.empty()) {
+      return pdFALSE;
+    }
+    std::memcpy(item, queue->items.front().data(), queue->item_size);
+    queue->items.pop_front();
+    return pdTRUE;
+  }
   if (Injected("xQueueReceive", err) || S().uart_events.empty()) {
     return pdFALSE;
   }
@@ -805,16 +1054,19 @@ esp_err_t esp_cache_get_alignment(uint32_t, size_t* out_alignment) {
   return ESP_OK;
 }
 bool esp_ptr_dma_capable(const void* p) {
-  return (p != nullptr) && S().dma_capable;
+  const bool in_range = (S().dma_first == nullptr) || ((p >= S().dma_first) && (p <= S().dma_last));
+  return (p != nullptr) && S().dma_capable && in_range;
 }
 bool esp_ptr_internal(const void* p) {
   return (p != nullptr) && S().internal_all;
 }
+#ifndef KB_FAKE_IDF_V6
 bool esp_dma_is_buffer_alignment_satisfied(const void* ptr, size_t size, esp_dma_mem_info_t info) {
   const size_t align = std::max(info.dma_alignment_bytes, std::max<size_t>(S().cache_align, 1U));
   return esp_ptr_dma_capable(ptr) && ((reinterpret_cast<uintptr_t>(ptr) % align) == 0U) &&
          ((size % align) == 0U);
 }
+#endif
 esp_err_t esp_cache_msync(void* addr, size_t size, int flags) {
   FAKE_INJECT("esp_cache_msync");
   ++S().cache_syncs;
@@ -1407,6 +1659,7 @@ esp_err_t adc_cali_raw_to_voltage(adc_cali_handle_t, int raw, int* voltage) {
 }
 
 // --- TWAI
+#ifndef KB_FAKE_IDF_V6
 // ------------------------------------------------------------------------------------------
 esp_err_t twai_driver_install_v2(const twai_general_config_t* general,
                                  const twai_timing_config_t* timing, const twai_filter_config_t*,
@@ -1477,6 +1730,143 @@ esp_err_t twai_initiate_recovery_v2(twai_handle_t) {
   S().twai_recovery_left = S().twai_recovery_reads;
   return ESP_OK;
 }
+#else
+esp_err_t twai_new_node_onchip(const twai_onchip_node_config_t* config, twai_node_handle_t* ret) {
+  FAKE_INJECT("twai_new_node_onchip");
+  twai_node_base* free_node = nullptr;
+  for (twai_node_base& n : S().tnodes) {
+    if (!n.exists && (free_node == nullptr)) {
+      free_node = &n; // the SDK picks the hardware controller itself
+    }
+  }
+  if (free_node == nullptr) {
+    return ESP_ERR_NOT_FOUND;
+  }
+  if ((config->bit_timing.bitrate == 0U) || (config->tx_queue_depth == 0U)) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  *free_node = twai_node_base{};
+  free_node->exists = true; // and BUS_OFF, until it is enabled
+  free_node->bitrate = config->bit_timing.bitrate;
+  free_node->depth = config->tx_queue_depth;
+  free_node->retry_cnt = config->fail_retry_cnt;
+  free_node->intr_priority = config->intr_priority;
+  free_node->tx_pin = static_cast<int>(config->io_cfg.tx);
+  free_node->rx_pin = static_cast<int>(config->io_cfg.rx);
+  free_node->self_test = config->flags.enable_self_test != 0U;
+  free_node->listen_only = config->flags.enable_listen_only != 0U;
+  ++S().tnodes_alive;
+  *ret = free_node;
+  return ESP_OK;
+}
+esp_err_t twai_node_register_event_callbacks(twai_node_handle_t node,
+                                             const twai_event_callbacks_t* cbs, void* user_data) {
+  FAKE_INJECT("twai_node_register_event_callbacks");
+  if (node->state != TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE; // "must when node stopped"
+  }
+  node->cbs = *cbs;
+  node->user_ctx = user_data;
+  return ESP_OK;
+}
+esp_err_t twai_node_enable(twai_node_handle_t node) {
+  FAKE_INJECT("twai_node_enable");
+  if (node->state != TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE; // already enabled
+  }
+  // A bus-off node is accepted too: it restarts at once, error counters cleared, with no
+  // recovery sequence.
+  node->state = TWAI_ERROR_ACTIVE;
+  node->tec = 0U;
+  node->rec = 0U;
+  return ESP_OK;
+}
+esp_err_t twai_node_disable(twai_node_handle_t node) {
+  FAKE_INJECT("twai_node_disable");
+  if (node->state == TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE; // "node already disabled": a bus-off node is refused too
+  }
+  node->state = TWAI_ERROR_BUS_OFF; // no callback: the SDK stores it silently
+  return ESP_OK;
+}
+esp_err_t twai_node_delete(twai_node_handle_t node) {
+  FAKE_INJECT("twai_node_delete");
+  if (node->state != TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE; // "must when node stopped"
+  }
+  *node = twai_node_base{};
+  --S().tnodes_alive;
+  return ESP_OK;
+}
+esp_err_t twai_node_recover(twai_node_handle_t node) {
+  FAKE_INJECT("twai_node_recover");
+  if (node->state != TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  node->recovery_left = S().tnode_recovery_reads;
+  node->bus_err = 0U;
+  return ESP_OK;
+}
+esp_err_t twai_node_get_info(twai_node_handle_t node, twai_node_status_t* status,
+                             twai_node_record_t* record) {
+  FAKE_INJECT("twai_node_get_info");
+  if ((node->recovery_left > 0U) && (node->state == TWAI_ERROR_BUS_OFF)) {
+    --node->recovery_left;
+    if (node->recovery_left == 0U) {
+      fake::SetState(*node, TWAI_ERROR_ACTIVE); // a recovered node is on the bus again
+    }
+  }
+  if (status != nullptr) {
+    *status = twai_node_status_t{};
+    status->state = node->state;
+    status->tx_error_count = node->tec;
+    status->rx_error_count = node->rec;
+    const std::size_t queued = node->in_flight.empty() ? 0U : (node->in_flight.size() - 1U);
+    status->tx_queue_remaining = node->depth - static_cast<uint32_t>(queued);
+  }
+  if (record != nullptr) {
+    record->bus_err_num = node->bus_err;
+  }
+  return ESP_OK;
+}
+esp_err_t twai_node_transmit(twai_node_handle_t node, const twai_frame_t* frame, int timeout) {
+  FAKE_INJECT("twai_node_transmit");
+  S().tnode_last_tx_timeout = timeout;
+  if (node->listen_only) {
+    return ESP_ERR_NOT_SUPPORTED;
+  }
+  if (node->state == TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  if (node->in_flight.size() >= (static_cast<std::size_t>(node->depth) + 1U)) {
+    return ESP_ERR_TIMEOUT; // the SDK's queue and its one hardware slot are full
+  }
+  S().tnode_sent.push_back(fake::Snapshot(*frame));
+  node->in_flight.push_back(frame);
+  if (node->in_flight.size() == 1U) {
+    fake::StartFront(*node); // the hardware was idle
+  }
+  return ESP_OK;
+}
+esp_err_t twai_node_transmit_wait_all_done(twai_node_handle_t node, int) {
+  FAKE_INJECT("twai_node_transmit_wait_all_done");
+  if (node->state == TWAI_ERROR_BUS_OFF) {
+    return ESP_ERR_INVALID_STATE;
+  }
+  // The fake does not let time pass: frames still held are not done, unless a test sets the late
+  // idle bit (the SDK sets it through the timer task, so a stale one can say "idle" too early).
+  return (node->in_flight.empty() || S().tnode_late_idle) ? ESP_OK : ESP_ERR_TIMEOUT;
+}
+esp_err_t twai_node_receive_from_isr(twai_node_handle_t node, twai_frame_t* rx_frame) {
+  FAKE_INJECT("twai_node_receive_from_isr");
+  rx_frame->header = node->rx_current.header;
+  const std::vector<uint8_t>& data = S().tnode_rx_data;
+  for (std::size_t i = 0U; (i < data.size()) && (i < rx_frame->buffer_len); ++i) {
+    rx_frame->buffer[i] = data[i];
+  }
+  return ESP_OK;
+}
+#endif
 
 // --- ADC continuous
 // ---------------------------------------------------------------------------------

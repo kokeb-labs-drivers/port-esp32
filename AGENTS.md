@@ -1,7 +1,7 @@
 # AGENTS.md
 
-port-esp32: kb-core's contracts (`kb::iface`) over ESP-IDF v5.5 for every ESP32 target, namespace
-`kb::port::esp32`, component `kb_port_esp32`. It follows the
+port-esp32: kb-core's contracts (`kb::iface`) over ESP-IDF for every ESP32 target, namespace
+`kb::port::esp32`, component `kb_port_esp32`; it builds with ESP-IDF v5.5 (pinned) and v6.1. It follows the
 [Kokeb Labs engineering standard](https://github.com/kokeb-labs/.github/blob/main/standards/README.md) and the
 handbook at level `high` (`.kokeb/handbook.yml`).
 
@@ -27,7 +27,9 @@ handbook at level `high` (`.kokeb/handbook.yml`).
 ## Rules
 
 - Logic in the platform-free files, SDK calls in `src/boundary/`; a boundary function converts, calls and returns
-  the `esp_err_t`, nothing more. Chip differences use `soc_caps.h` macros in boundary files only.
+  the `esp_err_t`, nothing more. Chip differences use `soc_caps.h` macros in boundary files only; an ESP-IDF major-version difference is chosen with
+  `#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)` in the boundary file of that component only (`i2c`, `dma`, `can`
+  today), the v5.5 body unchanged beside the v6 one, each difference written down in the component's page of `docs/`.
 - Every wait bounded by a configured timeout; every failure a `kb::Status` with the `esp_err_t` in `Detail()`.
 - C++20, no heap, no exceptions, no RTTI, no virtual functions; each type `static_assert`ed against its concepts.
 - Never edit `third_party/kb-core` by hand.

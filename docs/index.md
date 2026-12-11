@@ -1,6 +1,6 @@
 # port-esp32
 
-kb-core's contracts (`kb::iface`) implemented over **ESP-IDF v5.5** for the **ESP32 family**: one C++20
+kb-core's contracts (`kb::iface`) implemented over **ESP-IDF v5.5 and v6.1** for the **ESP32 family**: one C++20
 library, namespace `kb::port::esp32`, that lets any driver written against the kb contracts run on an ESP32
 without a line of ESP-IDF in the driver.
 
@@ -10,7 +10,7 @@ without a line of ESP-IDF in the driver.
 | --- | --- |
 | Family | Espressif ESP32 (Xtensa LX6/LX7 and RISC-V cores) |
 | Targets | `esp32`, `esp32s2`, `esp32s3`, `esp32c3`, `esp32c6`, `esp32h2`, `esp32p4` ([Targets](targets.md)) |
-| SDK | ESP-IDF v5.5 (`release/v5.5`), the drivers `i2c_master`, `spi_master`, `uart`, `gpio`, `ledc`, `adc_oneshot` with `adc_cali`, `twai`, `esp_timer`, ROM delay and `esp_log` |
+| SDK | ESP-IDF v5.5 (`release/v5.5`, pinned) and v6.1 (`v6.1.1`: builds in CI and on the host fakes; no bench run of either yet; "ESP-IDF 6" in docs/peripherals/can.md and docs/dma.md), the drivers `i2c_master`, `spi_master`, `uart`, `gpio`, `ledc`, `adc_oneshot` with `adc_cali`, `twai`, `esp_timer`, ROM delay and `esp_log` |
 | RTOS | FreeRTOS (ESP-IDF's), through `kb::rtos` |
 | Language | ISO C++20, no heap, no exceptions, no RTTI, no virtual functions |
 | Level | High (kb-core ADR-0011): bounded building blocks, never a product's safety layer |

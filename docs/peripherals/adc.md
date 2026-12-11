@@ -59,3 +59,8 @@ never delete the unit while another channel reads it. `LastError()` is the calli
 mode into a `kb::dma::Stream`: frames copied in the conversion-done interrupt with its time, a pool overflow as a
 separate counted signal, the owner task reading the stream. A unit is either one-shot or continuous, not both. Rules
 and conformance: [DMA](../dma.md).
+
+On ESP-IDF 6.1 the build prints three warnings that `adc_continuous_config_t::format` is deprecated
+(`src/boundary/adc.cpp`, the `config.format` line). It still works there and is the field v5.5 needs, so the port sets it
+on both versions; the warning is outside the CAN and DMA change that added v6 support, and the next ESP-IDF major is
+expected to remove the field, which will need a version branch in that file.

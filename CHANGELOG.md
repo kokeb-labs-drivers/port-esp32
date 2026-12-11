@@ -7,6 +7,28 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Added
 
+- `gcovr.cfg` with `merge-mode-functions = separate`: coverage over the two test libraries that compile the v5.5 and the
+  v6 body of `can.cpp` and `dma.cpp` no longer aborts on a function that sits on two lines. Both bodies are counted
+  (`can.cpp`: 314 lines, 30 functions); the floors are unchanged.
+
+- `tools/check_layout.py` refuses a document that claims the port was verified on the bench while
+  `docs/assurance/bench/runs/` holds no run record; the docs claimed it for ESP-IDF v5.5 and its CAN path, and no run
+  has been recorded (they now say "pinned").
+
+- ESP-IDF v6.1 support next to the pinned v5.5 (builds for ESP32-C6 and ESP32-S3 on v5.5.6 and v6.1.1). Two boundary
+  files branch on `ESP_IDF_VERSION` (v6 removed what they called): `src/boundary/dma.cpp` (`esp_dma_utils.h` is gone;
+  the DMA memory rule is rebuilt from `esp_ptr_dma_capable` and `esp_cache_get_alignment`) and `src/boundary/can.cpp`
+  (`driver/twai.h` is an `#error`; the CAN boundary uses the `esp_twai` node API, with a receive queue, counters and
+  the recovering state kept by the port, and one frame at a time handed to the SDK: the v6 SDK keeps queued frames
+  through a bus-off and sends them after it, the v5.5 driver dropped them, and no frame queued before a bus-off may go out after it; the turn for the next frame comes from the port's own callbacks, not from the SDK's late idle signal).
+  The v6 CAN state is static, in the port's own table (no heap: `xQueueCreateStatic`; an `rx_queue` over 64 is refused on
+  v6); the callbacks find their controller by the node handle, not by the SDK's user pointer.
+  `CanController` and the platform-free logic do not
+  change; every semantic difference is in docs/peripherals/can.md ("ESP-IDF 6") and docs/dma.md. `esp_driver_twai`
+  joins the component's requirements. Host tests over an ESP-IDF 6 fake (`KB_FAKE_IDF_V6`: the node API, no
+  `esp_dma_utils.h`): `kb_port_esp32_v6_tests`. CI builds `port_selftest` for ESP32-C6 and ESP32-S3 in the
+  `espressif/idf:v6.1.1` container (`targets-idf6`). Nothing of the v6 path has run on hardware.
+
 - `NvsBlobStore` (`nvs_blob_store.hpp`, docs/peripherals/nvs-blob-store.md): records that survive a reset in the
   ESP-IDF non-volatile storage, as `kb::iface::BlobStore` (kb-core ADR-0042). One NVS blob per key (NVS key `k` and
   four hex digits) and one marker entry per written key (`m` and the same digits, a u8) in one namespace of one

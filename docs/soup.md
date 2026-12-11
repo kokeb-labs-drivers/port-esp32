@@ -4,7 +4,7 @@
 
 | Item | Version | Where | Use | Known anomalies the port handles |
 | --- | --- | --- | --- | --- |
-| ESP-IDF | v5.5 (`release/v5.5`; CI image `espressif/idf:v5.5.6@sha256:bf72fe7a15c22849a9a94147301165a545fb8905d97c176cf748e3e4614cac84`, set in `ci-cmake-matrix.yml`) | The user's ESP-IDF install | Every peripheral driver, FreeRTOS, esp_timer, esp_log, the task watchdog, esp_system, the temperature sensor, `nvs_flash` (NVS blobs) | See "ESP-IDF anomalies" below |
+| ESP-IDF | v5.5 (`release/v5.5`) and v6.1 (`v6.1.1`; CI images `espressif/idf:v5.5.6@sha256:bf72fe7a15c22849a9a94147301165a545fb8905d97c176cf748e3e4614cac84`, `espressif/idf:v6.1.1@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91`, set in `ci-cmake-matrix.yml`) | The user's ESP-IDF install | Every peripheral driver, FreeRTOS, esp_timer, esp_log, the task watchdog, esp_system, the temperature sensor, `nvs_flash` (NVS blobs) | See "ESP-IDF anomalies" below |
 | FreeRTOS | ESP-IDF's (SMP) | ESP-IDF | Through `kb::rtos` (mutexes) and the SDK drivers | |
 
 ## ESP-IDF anomalies the port handles

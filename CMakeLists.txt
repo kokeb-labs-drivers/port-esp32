@@ -49,7 +49,7 @@ if(ESP_PLATFORM)
                          PRIV_INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/src"
                          REQUIRES kb
                          PRIV_REQUIRES driver esp_adc esp_driver_gpio esp_driver_i2c esp_driver_ledc esp_driver_spi
-                                       esp_driver_tsens esp_driver_uart esp_hw_support esp_mm hal esp_rom esp_system esp_timer freertos log nvs_flash)
+                                       esp_driver_tsens esp_driver_twai esp_driver_uart esp_hw_support esp_mm hal esp_rom esp_system esp_timer freertos log nvs_flash)
   target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_20)
   # The logic is ISO C++20; the boundary files include ESP-IDF headers, which use GNU extensions (anonymous
   # structs in unions, statement expressions), so they build as gnu++20 (deviations/README.md).

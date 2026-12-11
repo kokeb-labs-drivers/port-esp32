@@ -19,6 +19,14 @@
 namespace kb::port::esp32 {
 
 namespace {
+// The bit rates of the port, on every ESP-IDF version (v5.5 has a timing preset for each, in
+// src/boundary/can.cpp; v6 derives the timing from the rate). Anything else is InvalidArgument.
+[[nodiscard]] bool BitrateSupported(uint32_t bitrate) noexcept {
+  return (bitrate == 25000U) || (bitrate == 50000U) || (bitrate == 100000U) ||
+         (bitrate == 125000U) || (bitrate == 250000U) || (bitrate == 500000U) ||
+         (bitrate == 800000U) || (bitrate == 1000000U);
+}
+
 constexpr uint32_t kRecoverPollMs = 1U;
 constexpr uint32_t kCanLockWaitMs = 100U;
 } // namespace
@@ -38,7 +46,7 @@ kb::Status CanController::EnsureReady() noexcept {
       err = esp_err::kNotSupported;
     } else if ((config_.controller >= sdk::TwaiCount()) || !sdk::GpioValidOutput(config_.tx_pin) ||
                !sdk::GpioValid(config_.rx_pin) || (config_.tx_queue == 0U) ||
-               (config_.rx_queue == 0U)) {
+               (config_.rx_queue == 0U) || !BitrateSupported(config_.bitrate)) {
       err = esp_err::kInvalidArg;
     } else if (!mutex_.IsCreated() && !mutex_.Create().IsOk()) {
       err = esp_err::kNoMem; // no RTOS object for the lock
