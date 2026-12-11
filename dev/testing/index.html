@@ -1345,7 +1345,9 @@ That is a link seam per SDK call: the tests inject any <code>esp_err_t</code> in
 model of each peripheral (pin levels, I2C devices that ACK, NACK or stretch, a UART receive queue that drops events
 when full, TWAI state and recovery, LEDC clock limits per timer) and re-enter the port from inside an SDK call
 (<code>fake::Hook</code>) to prove each lock.</p>
-<p>The fakes model ESP-IDF v5.5's behaviour as read in its sources, not its headers, so a test fails where the port
+<p>The fakes model ESP-IDF v5.5's behaviour as read in its sources, not its headers (and, with <code>KB_FAKE_IDF_V6</code>, the
+ESP-IDF 6 differences the boundary files branch on: the TWAI node API, no <code>esp_dma_utils.h</code>; <code>kb_port_esp32_v6_tests</code>
+runs <code>test_can_v6.cpp</code>, <code>test_dma_v6.cpp</code> and <code>test_dma.cpp</code> over that fake), so a test fails where the port
 would fail on silicon: a failed I2C transfer returns <code>ESP_ERR_INVALID_STATE</code> whether it was a NACK or a stretch
 (<code>ESP_ERR_INVALID_RESPONSE</code> in the v6 variant); <code>spi_device_polling_start</code> refuses any wait but <code>portMAX_DELAY</code>,
 takes the SDK bus lock and counts a call that would wait for it for ever; <code>polling_end</code> keeps a slow transaction
@@ -1412,7 +1414,7 @@ pinned), joined by one gate
 <tr>
 <td><code>ci-quality.yml</code></td>
 <td><code>ru-host-quality</code></td>
-<td>Coverage, sanitizers and complexity at level high</td>
+<td>Coverage, sanitizers and complexity at level high. <code>gcovr.cfg</code> (read by gcovr from the repository root, also by <code>tools/preflight.sh</code>) sets <code>merge-mode-functions = separate</code>: <code>dma.cpp</code> and <code>can.cpp</code> are compiled twice (the v5.5 body in <code>kb_port_esp32_full</code>, the v6 body in <code>kb_port_esp32_full_v6</code>), so a function such as <code>TwaiOpen</code> sits on two lines and the default strict merge aborts. The two bodies cover disjoint lines, so the line merge is exact and each body counts once towards the floors</td>
 </tr>
 <tr>
 <td><code>ci-misra.yml</code></td>
@@ -1432,7 +1434,7 @@ pinned), joined by one gate
 <tr>
 <td><code>ci-cmake-matrix.yml</code></td>
 <td><code>ru-cmake-matrix</code></td>
-<td>In the ESP-IDF v5.5 container: <code>port_selftest</code> for every ESP32 target</td>
+<td>In the ESP-IDF v5.5 container: <code>port_selftest</code> for every ESP32 target. In the ESP-IDF v6.1 container: <code>port_selftest</code> for ESP32-C6 and ESP32-S3</td>
 </tr>
 <tr>
 <td><code>ci-layering.yml</code></td>

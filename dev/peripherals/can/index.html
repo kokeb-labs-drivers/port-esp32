@@ -933,6 +933,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#esp-idf-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP-IDF 6
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1305,6 +1316,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#esp-idf-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP-IDF 6
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1332,7 +1354,9 @@
 
 <h1 id="can-twai">CAN (TWAI)<a class="headerlink" href="#can-twai" title="Permanent link">&para;</a></h1>
 <p><code>kb::port::esp32::CanController</code> satisfies <code>kb::iface::CanBus</code> over ESP-IDF's TWAI driver, handle API
-(<code>twai_driver_install_v2</code> and the <code>_v2</code> calls), so every controller of the chip can be used. Classic CAN 2.0A/B.</p>
+(<code>twai_driver_install_v2</code> and the <code>_v2</code> calls) on ESP-IDF v5.5, and over the node API (<code>esp_twai.h</code>) on ESP-IDF v6, so
+every controller of the chip can be used. Classic CAN 2.0A/B. The tables below describe v5.5; "ESP-IDF 6" at the end
+says what the boundary does on v6 and every difference.</p>
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1376,7 +1400,7 @@
 <details class="kb-figure-desc">
 <summary>Figure description and sources</summary>
 <p>The driver's Send call reaches the CanController, which hands the frame to ESP-IDF's TWAI driver with twai_transmit_v2, waiting up to the call's timeout for a transmit queue slot; Ok means queued. The TWAI controller then sends the frame to the Other node through the transceiver, by interrupt, and the Other node acknowledges it. A frame the Other node sends lands in the TWAI driver's receive queue, and the driver's Receive call takes it with twai_receive_v2 within its timeout. A bus-off controller answers BusError until Recover brings it back.</p>
-<p>Drawn from: <a href="../../model/can-send-receive.seq.yml"><code>docs/model/can-send-receive.seq.yml</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/e16bee6f1b4e690e744539603a3548e4c2f1d1e2/inc/kb/port/esp32/can.hpp"><code>inc/kb/port/esp32/can.hpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/e16bee6f1b4e690e744539603a3548e4c2f1d1e2/src/boundary/can.cpp"><code>src/boundary/can.cpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/e16bee6f1b4e690e744539603a3548e4c2f1d1e2/src/can.cpp"><code>src/can.cpp</code></a>.</p>
+<p>Drawn from: <a href="../../model/can-send-receive.seq.yml"><code>docs/model/can-send-receive.seq.yml</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/882ba0ba1f7a7da03c78079cd94230debd3bc212/inc/kb/port/esp32/can.hpp"><code>inc/kb/port/esp32/can.hpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/882ba0ba1f7a7da03c78079cd94230debd3bc212/src/boundary/can.cpp"><code>src/boundary/can.cpp</code></a>; <a href="https://github.com/kokeb-labs-drivers/port-esp32/blob/882ba0ba1f7a7da03c78079cd94230debd3bc212/src/can.cpp"><code>src/can.cpp</code></a>.</p>
 </details>
 <h2 id="pins-and-bit-timing">Pins and bit timing<a class="headerlink" href="#pins-and-bit-timing" title="Permanent link">&para;</a></h2>
 <table>
@@ -1470,6 +1494,136 @@ SDK queues are safe from several tasks; <code>Send()</code> and <code>Receive()<
 </tr>
 </tbody>
 </table>
+<h2 id="esp-idf-6">ESP-IDF 6<a class="headerlink" href="#esp-idf-6" title="Permanent link">&para;</a></h2>
+<p>ESP-IDF v6 removed the driver the port was written against: <code>driver/twai.h</code> is now an <code>#error</code>, and the replacement,
+<code>esp_twai.h</code> with <code>esp_twai_onchip.h</code> (<code>twai_new_node_onchip</code>, <code>twai_node_*</code>), is a different model. The public API,
+<code>CanController</code>, the claims and the platform-free logic (<code>src/can.cpp</code>) do not change; only <code>src/boundary/can.cpp</code>
+does, in two bodies chosen by <code>ESP_IDF_VERSION</code> (the one place a version macro is read; layering rules allow <code>ESP_IDF_*</code>
+in boundary files only). The diagram above shows the v5.5 calls.</p>
+<table>
+<thead>
+<tr>
+<th>Port call</th>
+<th>ESP-IDF 6</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EnsureReady()</code></td>
+<td>Refuses <code>rx_queue</code> over 64. Makes the receive queue (<code>rx_queue</code> frames) and the transmit gate (one token) as static queues in the controller's table entry, <code>twai_new_node_onchip</code> (pins, bit rate, mode flags, SDK <code>tx_queue_depth</code> 1, interrupt level 1, unlimited retransmission), registers the three callbacks, <code>twai_node_enable</code></td>
+</tr>
+<tr>
+<td><code>Send(frame, timeout)</code></td>
+<td>Refuses at once with <code>BusError</code> if the node is bus-off (as v5.5). Takes the transmit gate (the port's own one-token queue, waited for at most <code>timeout</code> rounded up to whole ticks, never shorter than asked), fills the port's one <code>twai_frame_t</code>, <code>twai_node_transmit(node, frame, 0)</code>. The token comes back from the transmit-done callback, from the state-change callback when a bus-off ends (the SDK forgets the frame in the hardware buffer without a callback), or at once when the SDK refuses the frame. <code>Timeout</code> when the frame before is still on the wire (so <code>Send(frame, 0 ms)</code> straight after another <code>Send</code> is <code>Timeout</code>: the controller holds one frame); <code>BusError</code> when the node went bus-off during the wait. The SDK's own <code>twai_node_transmit_wait_all_done</code> is not used: its idle bit is set late through the timer task (priority 1 by default) and it rounds its timeout down</td>
+</tr>
+<tr>
+<td><code>Receive(frame, timeout)</code></td>
+<td>Waits at most <code>timeout</code> on the port's own receive queue, which the receive callback fills (<code>twai_node_receive_from_isr</code>)</td>
+</tr>
+<tr>
+<td><code>Status()</code></td>
+<td><code>twai_node_get_info</code>: TEC, REC and bus errors from the SDK; <code>tx_failed</code> and <code>rx_missed</code> counted by the port's callbacks</td>
+</tr>
+<tr>
+<td><code>Recover(timeout)</code></td>
+<td><code>twai_node_recover</code>, then status reads every millisecond until the node is back (at most <code>timeout</code>). No restart: the SDK enables the node again by itself</td>
+</tr>
+<tr>
+<td><code>Release()</code></td>
+<td>Under the controller lock, as before; then <code>twai_node_disable</code> (the SDK refuses it for a node that is bus-off, which is fine), <code>twai_node_delete</code>, and the queues are retired</td>
+</tr>
+</tbody>
+</table>
+<p>Differences from v5.5 that a caller can see (the v6 behaviour was read in the ESP-IDF v6.1.1 sources and is exercised
+by <code>tests/test_can_v6.cpp</code> over a fake of the node API; none of it has run on hardware):</p>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>v5.5</th>
+<th>v6</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Receive</td>
+<td>The driver's queue</td>
+<td>The SDK has no receive call, only a callback in the interrupt. The port keeps a queue of <code>rx_queue</code> frames. A full queue drops the new frame and counts it (<code>rx_missed</code>), as v5.5 did. v5.5 also counted hardware FIFO overruns in <code>rx_missed</code>; v6 does not report them, so <code>rx_missed</code> is lower in that case</td>
+</tr>
+<tr>
+<td>Transmit queue depth</td>
+<td><code>tx_queue</code> frames in the driver's queue, plus one in the transmit buffer</td>
+<td>One frame. <code>tx_queue</code> is checked (not 0) and otherwise unused on v6: <code>Send()</code> waits (at most its timeout) until the SDK has finished the frame before, so a burst of frames is paced by the bus, not buffered (the previous frame's transmit-done callback gives the turn back). The SDK keeps a pointer to the frame until it is done, so the port owns the one frame's storage. See the next row for why</td>
+</tr>
+<tr>
+<td>Frames queued at bus-off</td>
+<td>Read in the v5.5.6 source (<code>driver/twai/twai.c</code>, <code>twai_initiate_recovery_v2</code>): the recovery calls <code>xQueueReset</code> on the transmit queue and sets <code>tx_msg_count</code> to 0, so no frame queued before the bus-off is sent after it</td>
+<td>The v6.1.1 SDK (<code>esp_twai_onchip.c</code>) keeps its transmit queue through a bus-off and starts the next queued frame when the node is active again, and has no call to empty the queue (read: no flush, no queue reset; <code>twai_node_disable</code> refuses a bus-off node). A setpoint or an enable queued before a bus-off would go out after it. The port therefore never lets a frame wait in the SDK (one frame at a time, previous row): at a bus-off the only frame the SDK holds is the one in the hardware buffer, which the SDK drops without a callback (<code>twai_hal_v1.c</code>, <code>esp_twai_onchip.c</code>), and nothing is queued behind it. Faults other than a bus-off are as on v5.5: a frame nobody acknowledges (bus unplugged, a single node) is retransmitted until the bus returns, and every <code>Send</code> meanwhile times out. The cost is the lost buffering; a deeper queue would need a task of the port that feeds the SDK, which this port does not have</td>
+</tr>
+<tr>
+<td>The frame in the buffer at bus-off</td>
+<td>Lost, as the queue is</td>
+<td>Lost, with no transmit-done callback and not counted in <code>tx_failed</code>; the caller's <code>Send()</code> had returned <code>Ok</code> for it, as for any frame that was queued and then lost on v5.5</td>
+</tr>
+<tr>
+<td>Stopped state</td>
+<td><code>CanState::Stopped</code> after a recovery, until a restart</td>
+<td>None: the SDK has no stopped state (a node that is not enabled reports bus-off). The port enables the node at open and disables it only at <code>Release()</code>, so <code>Stopped</code> is never reported on v6 and <code>Start()</code> has nothing to start</td>
+</tr>
+<tr>
+<td><code>Recovering</code></td>
+<td>The SDK says so</td>
+<td>The port says so: set before <code>twai_node_recover</code>, cleared by the state-change callback</td>
+</tr>
+<tr>
+<td><code>Status::bus_errors</code></td>
+<td>Cumulative since the install</td>
+<td>The SDK's count since the last enable, and it is reset to 0 by <code>twai_node_recover</code></td>
+</tr>
+<tr>
+<td><code>tx_failed</code></td>
+<td><code>tx_failed_count</code> of the driver</td>
+<td>A transmit-done callback with <code>is_tx_success</code> false (the SDK gives no total)</td>
+</tr>
+<tr>
+<td>Controller number</td>
+<td><code>config.controller</code> is the hardware controller</td>
+<td>The SDK assigns a free hardware controller itself; <code>config.controller</code> stays the port's own slot number (claims, tables). On a chip with two controllers (ESP32-C6, ESP32-P4's three) the hardware controller of object 1 may be controller 0</td>
+</tr>
+<tr>
+<td>Bit timing</td>
+<td>The <code>TWAI_TIMING_CONFIG_*</code> presets (sample point 68 to 80 %, depending on the rate and the clock)</td>
+<td>The SDK computes it from the bit rate with its own default sample point (87.5 % below 500 kbit/s, 80 % from 500, 75 % from 800). The same eight rates are accepted, anything else is <code>InvalidArgument</code></td>
+</tr>
+<tr>
+<td>Modes</td>
+<td><code>TWAI_MODE_NORMAL</code>, <code>NO_ACK</code>, <code>LISTEN_ONLY</code></td>
+<td>Normal; <code>enable_self_test</code> (no acknowledgement needed); <code>enable_listen_only</code> (<code>twai_node_transmit</code> returns <code>ESP_ERR_NOT_SUPPORTED</code>, <code>Unsupported</code>, as v5.5)</td>
+</tr>
+<tr>
+<td>CAN FD</td>
+<td>Not a feature</td>
+<td>A chip with CAN FD (hardware filter) could deliver an FD frame; the port drops it in the callback and does not count it</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>The driver's own</td>
+<td>No heap: the receive queue (<code>rx_queue</code> x 16 bytes, at most 64 frames, so at most 1 KiB), the one-token transmit gate and the one transmit frame live in the port's static table, one entry per controller (<code>xQueueCreateStatic</code>). An <code>rx_queue</code> over 64 is refused by <code>EnsureReady()</code> with <code>InvalidArgument</code> (v6 only). <code>tx_queue</code> has no cap: it is unused</td>
+</tr>
+<tr>
+<td>Refused delete</td>
+<td>The handle is dropped</td>
+<td><code>twai_node_disable</code> fails on a node that is bus-off (a disabled node is bus-off, and the SDK refuses to disable one), so <code>Release()</code> ignores its result and deletes the node, which the SDK accepts in that state and which frees the interrupt. If <code>twai_node_delete</code> refuses (it cannot after that), the node and its queues are kept so the callbacks never meet a retired queue; the controller then stays <code>Busy</code> until a restart</td>
+</tr>
+<tr>
+<td>Interrupt</td>
+<td><code>ESP_INTR_FLAG_LEVEL1</code></td>
+<td><code>intr_priority</code> 1, the same level. The callbacks are <code>IRAM_ATTR</code> (required when <code>CONFIG_TWAI_ISR_CACHE_SAFE</code> is set)</td>
+</tr>
+</tbody>
+</table>
+<p>Not verified on hardware: that a frame sent on v6 arrives on a real bus, the bit timing against an analyser (and against the v5.5 timing before v5.5 and v6 nodes share one bus: the sample points differ; check this on the bench first), bus-off
+recovery on a real transceiver, the receive queue under load. Neither the v5.5 nor the v6 CAN path has run on hardware (docs/targets.md, docs/testing.md; no record in docs/assurance/bench/runs/).</p>
 
 
 

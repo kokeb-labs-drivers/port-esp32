@@ -781,6 +781,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#esp-idf-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP-IDF 6
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1056,6 +1067,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#esp-idf-6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP-IDF 6
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1112,7 +1134,7 @@ conformance, and what was verified on hardware. The vocabulary (<code>kb::dma::B
 </tr>
 </tbody>
 </table>
-<p>The port never allocates a GDMA channel itself: the GDMA API is private in ESP-IDF v5.5. It uses the drivers that own
+<p>The port never allocates a GDMA channel itself: the GDMA API is private in ESP-IDF v5.5 and v6. It uses the drivers that own
 their channels, <code>spi_master</code> (<code>SPI_DMA_CH_AUTO</code>) and <code>adc_continuous</code>; each takes one channel pair at its start.</p>
 <h2 id="regions">Regions<a class="headerlink" href="#regions" title="Permanent link">&para;</a></h2>
 <table>
@@ -1541,6 +1563,17 @@ returning the buffer (T16).</p>
 (built in CI for the ESP32-C6, ESP32-S3 and ESP32) and the procedure, wiring and evidence form in
 <a href="../assurance/bench/">the bench folder</a>. Filled forms go to <code>docs/assurance/bench/runs/</code>; this section will list
 each item with its run once one exists.</p>
+<h2 id="esp-idf-6">ESP-IDF 6<a class="headerlink" href="#esp-idf-6" title="Permanent link">&para;</a></h2>
+<p>ESP-IDF v6 removed the public <code>esp_dma_utils.h</code>: <code>esp_dma_mem_info_t</code> and <code>esp_dma_is_buffer_alignment_satisfied</code> are
+gone (the DMA drivers moved to the <code>esp_driver_dma</code> component and keep only private helpers). The port's own check,
+<code>DmaMemoryUsable</code> (used by <code>SpiBus</code> for the staging buffer), therefore has two bodies in <code>src/boundary/dma.cpp</code>, chosen
+by <code>ESP_IDF_VERSION</code>. On v6 it applies v5.5's rule from the calls that remain: the first and the last byte are
+DMA-capable internal RAM (<code>esp_ptr_dma_capable</code>, as v5.5's <code>s_buf_in_region</code> for internal RAM), and the start and the
+length are whole multiples of the least common multiple of 4 (the DMA descriptor word) and the cache line of
+DMA-capable internal RAM (<code>esp_cache_get_alignment</code>, a private header the boundary already used, as <code>SpiDmaRxUnit</code> does;
+a chip without a cache counts as 1). Differences from v5.5's function: none known for internal RAM; PSRAM is refused on
+both (a DMA-capable address is asked for), as it was. <code>esp_cache_msync</code> is unchanged. Host tests:
+<code>tests/test_dma_v6.cpp</code> and <code>test_dma.cpp</code> over the ESP-IDF 6 fake. Not run on hardware.</p>
 
 
 
