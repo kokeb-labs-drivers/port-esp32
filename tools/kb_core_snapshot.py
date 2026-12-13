@@ -30,7 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEST = ROOT / "third_party" / "kb-core"
 LOCK = ROOT / "third_party" / "kb-core.lock"
-REPO = "https://github.com/kokeb-labs/kb-core"
+REPO = "https://github.com/kokeb-labs-platform/kb-core"
 # What the port builds against when the checkout cannot say (kb-core before `tools/layout/layout.py vendor`): the
 # CMake entry and modules, the parts it uses (utils, rtos, interfaces, dma with its host model), the RTOS-free and
 # FreeRTOS backends, the host test port and the test harness. A checkout that has `layout.py vendor` is copied by
