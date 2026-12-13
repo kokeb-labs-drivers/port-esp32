@@ -1,6 +1,6 @@
 // The pin claim table of the port (claims.hpp). Platform-free.
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include "claims.hpp"
 
 #include <array>

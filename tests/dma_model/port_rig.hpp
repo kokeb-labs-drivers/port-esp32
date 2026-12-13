@@ -3,7 +3,7 @@
 // real classes (SpiBus, SpiDevice, SpiDmaChannel<R>, AdcStream<F, N>) whose boundary calls run on
 // kb-core's host DMA-and-cache model (model_boundary.cpp). `Port()` is a forwarding view of the
 // real SpiDmaChannel: it converts the poll and stats records into the suite's types and nothing
-// else. Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// else. Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #ifndef KB_PORT_ESP32_TEST_PORT_RIG_HPP
 #define KB_PORT_ESP32_TEST_PORT_RIG_HPP
 

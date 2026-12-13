@@ -3,7 +3,7 @@
 // heap or exceptions.
 //
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <array>
 #include <cstdint>
 

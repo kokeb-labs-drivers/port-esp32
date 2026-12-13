@@ -28,7 +28,7 @@
  * rounding lands in port memory; the length the SDK gets is the frame length.
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 #ifndef KB_PORT_ESP32_DMA_HPP
 #define KB_PORT_ESP32_DMA_HPP

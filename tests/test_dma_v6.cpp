@@ -1,7 +1,7 @@
 // The DMA memory rule on ESP-IDF 6, where esp_dma_is_buffer_alignment_satisfied is gone: the port
 // applies the same rule from esp_ptr_dma_capable and esp_cache_get_alignment. Test code.
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <array>
 #include <cstdint>
 #include <span>

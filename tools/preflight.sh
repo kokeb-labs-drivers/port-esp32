@@ -12,7 +12,7 @@
 # one src/<stem>.cpp per public header, one src/boundary/<component>.cpp per SDK component). Builds go to $PREFLIGHT_DIR (default
 # build-preflight) and are removed at the end unless KEEP=1. The ESP-IDF builds are idf.py in examples/esp32.
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 The port-esp32 authors
+# Copyright (c) 2026 Kokeb Labs
 set -uo pipefail
 cd "$(dirname "$0")/.."
 root="$(pwd)"

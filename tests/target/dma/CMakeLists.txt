@@ -7,7 +7,7 @@
 # channel exhaustion), dma_adc_bench (ADC continuous into the kb stream: rate, blocked consumer, IRAM-safe NVS writes,
 # stall supervision, shape fallback).
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 The port-esp32 authors
+# Copyright (c) 2026 Kokeb Labs
 cmake_minimum_required(VERSION 3.16)
 
 set(DEFAULT_APP_TYPE "dma_spi_bench" CACHE STRING "Default app for the requirements phase")

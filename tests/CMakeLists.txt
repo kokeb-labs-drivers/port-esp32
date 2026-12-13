@@ -2,7 +2,7 @@
 # ESP-IDF fakes (a link seam per SDK call), in two chip variants; the concept and *Ref proofs; one translation unit
 # per public header; and compile-fail tests of misuse.
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 The port-esp32 authors
+# Copyright (c) 2026 Kokeb Labs
 set(_harness "${KB_PORT_ESP32_KB_CORE_DIR}/tests/harness")
 set(_fakes "${CMAKE_CURRENT_SOURCE_DIR}/fakes/esp-idf")
 list(TRANSFORM KB_PORT_ESP32_LOGIC_SOURCES PREPEND "${PROJECT_SOURCE_DIR}/" OUTPUT_VARIABLE _logic)

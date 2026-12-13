@@ -2,7 +2,7 @@
 // resolution, users), the duty resolution search and duty rounding and clamping. Platform-free;
 // every SDK call goes through sdk.hpp (the LEDC part, implemented in src/boundary/pwm.cpp).
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <algorithm>
 #include <array>
 // Lock-free claims, counters and flags shared between tasks (deviations/deviations.yml, DEV-003).

@@ -1,7 +1,7 @@
 // The ESP-IDF fake: definitions of every SDK function the boundary files call (the link seam), with
 // error injection by function name and a small model of each peripheral. Test code.
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include "fake_esp_idf.hpp"
 
 #include <algorithm>

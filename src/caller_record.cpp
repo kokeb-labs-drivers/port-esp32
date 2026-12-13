@@ -1,7 +1,7 @@
 // CallerRecord: per-task outcome records of the shared port objects, in thread-local storage, so a
 // task never reads another task's failure. Platform-free. Implements CallerRecord
 // (kb/port/esp32/error.hpp), used by the sources of gpio, i2c, uart, spi, adc, pwm and can
-// (src/<header>.cpp). SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// (src/<header>.cpp). SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <array>
 // Lock-free claims, counters and flags shared between tasks (deviations/deviations.yml, DEV-003).
 // misra-lint: ignore KB-CPP-012

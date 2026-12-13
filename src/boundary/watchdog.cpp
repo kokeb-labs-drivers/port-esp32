@@ -1,5 +1,5 @@
 // Boundary file (deviations/boundary-files.yml): the task watchdog (TWDT) calls of ESP-IDF v5.5
-// behind sdk.hpp. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// behind sdk.hpp. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <cstdint>
 
 #include "esp_err.h"

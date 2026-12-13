@@ -3,7 +3,7 @@
 // the reported fallback when no DMA channel is free, the cache hooks, and the staging held after a
 // transaction that never ended.
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <array>
 #include <cstddef>
 #include <cstdint>

@@ -5,7 +5,7 @@
 // 64-byte L1 lines), so the cache cases T1-T4 meet a real cache model. Each case prints one line
 // `CONFORMANCE <case> <variant> PASS|FAIL [verdict]` (the table in docs/dma.md comes from it).
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <cstdio>
 
 #include "kb/dma/host/conformance.hpp"

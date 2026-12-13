@@ -1,6 +1,6 @@
 // The interrupt-mask pair (src/boundary/irq.cpp) over the fake FreeRTOS port layer. Test code.
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include "support.hpp"
 
 extern "C" {

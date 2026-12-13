@@ -27,7 +27,7 @@
  * Supported bit rates: 25k, 50k, 100k, 125k, 250k, 500k, 800k (where the chip can) and 1M bit/s.
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 #ifndef KB_PORT_ESP32_CAN_HPP
 #define KB_PORT_ESP32_CAN_HPP
