@@ -1,5 +1,5 @@
 # The kb-core files in third_party/kb-core, written by tools/kb_core_snapshot.py --update. Never edit.
-repo https://github.com/kokeb-labs/kb-core
+repo https://github.com/kokeb-labs-platform/kb-core
 commit 3237f1e07be52f9c68ad9769a01ddc5f57f0ebe2
 ref tag v0.1.0-rc.4
 7e7c31970f27a392db8f23dbbd596e93ac6aea0106f6bebd3b519c3ce9d78b14  CMakeLists.txt
