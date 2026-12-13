@@ -41,7 +41,7 @@ host the fakes in `tests/fakes/esp-idf` stand in for them.
 
 ## kb-core
 
-kb-core (`kokeb-labs/kb-core`) is a private repository of another organisation, so this repository's CI cannot
+kb-core (`kokeb-labs-platform/kb-core`) is a private repository of another organisation, so this repository's CI cannot
 fetch it, and kb-core has no release tag yet. The port therefore carries an **unchanged copy** of the kb-core files
 it builds against in `third_party/kb-core`, at the commit recorded in `third_party/kb-core.lock` with the ref it
 was taken from and the SHA-256 of every file:

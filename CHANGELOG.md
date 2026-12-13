@@ -87,6 +87,8 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Changed
 
+- kb-core now lives in `kokeb-labs-platform`: `tools/kb_core_snapshot.py` and the docs name that address. The lock
+  keeps the old one until the next `--update`; GitHub redirects it.
 - The pinned kb-core copy moves from v0.1.0-rc.3 to v0.1.0-rc.4 (the `BlobStore` and `CanController` contracts,
   ADR-0042).
 
