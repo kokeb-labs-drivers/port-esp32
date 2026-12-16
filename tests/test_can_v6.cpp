@@ -1,7 +1,7 @@
 // CanController over the fake ESP-IDF 6 node API (esp_twai.h): the receive queue, the transmit
 // slots, the counters and the states the boundary adds on top of it. Test code.
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <array>
 
 #include "support.hpp"

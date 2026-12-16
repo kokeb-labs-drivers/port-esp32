@@ -1,7 +1,7 @@
 // OutputPin and InputPin: pin claims, level conversion and the interrupt hook. Platform-free; every
 // SDK call goes through sdk.hpp (src/boundary/gpio.cpp).
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 // Lock-free claims, counters and flags shared between tasks (deviations/deviations.yml, DEV-003).
 // misra-lint: ignore KB-CPP-012
 #include <atomic>

@@ -1,7 +1,7 @@
 // The test control of the ESP-IDF fake (fake_esp_idf.cpp): error injection per SDK function, call
 // counts and a small model of each peripheral, so the tests drive every branch of the port.
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #ifndef KB_FAKE_ESP_IDF_CONTROL_HPP
 #define KB_FAKE_ESP_IDF_CONTROL_HPP
 

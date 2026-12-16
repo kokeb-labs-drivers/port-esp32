@@ -6,7 +6,7 @@ site_name: port-esp32
 site_description: >-
   kb-core's bus, pin, clock and log contracts implemented over ESP-IDF v5.5 for the ESP32 family.
 repo_url: https://github.com/kokeb-labs-drivers/port-esp32
-copyright: Copyright (c) 2026 The port-esp32 authors
+copyright: Copyright (c) 2026 Kokeb Labs
 docs_dir: ../docs
 site_dir: ../site
 

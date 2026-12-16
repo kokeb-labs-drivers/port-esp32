@@ -1,6 +1,6 @@
 // Shared helpers of the DMA bench apps: the result line, the heap snapshot and the bench pins per
 // target. Bench code (built in CI, run by hand). SPDX-License-Identifier: MIT Copyright (c) 2026
-// The port-esp32 authors
+// Kokeb Labs
 #ifndef KB_PORT_ESP32_BENCH_HPP
 #define KB_PORT_ESP32_BENCH_HPP
 

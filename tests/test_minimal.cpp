@@ -1,7 +1,7 @@
 // The boundary files built for a chip without TWAI and with the line-fitting ADC calibration (the
 // ESP32 and ESP32-S2 scheme): CAN is Unsupported everywhere, the ADC calibrates by line fitting.
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include "sdk.hpp"
 #include "support.hpp"
 #include "system_state.hpp"

@@ -1,5 +1,5 @@
 // LogSink over the fake esp_log. Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <string>
 #include <string_view>
 

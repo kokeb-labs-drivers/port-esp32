@@ -2,7 +2,7 @@
 // through sdk.hpp (the TWAI part, implemented in src/boundary/can.cpp or, on chips without a TWAI
 // controller, src/boundary/no_can.cpp).
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <cstddef>
 #include <cstdint>
 

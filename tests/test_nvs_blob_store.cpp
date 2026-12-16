@@ -4,7 +4,7 @@
 // what NVS does after a cut; that NVS really does it is argued from its source in the docs page,
 // not tested here), size limits, a damaged blob, NVS not initialised, a full partition, every NVS
 // error code, and the kb-core BlobStore scenario run on this store and on the host FakeBlobStore.
-// Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <array>
 #include <cstddef>
 #include <cstdint>

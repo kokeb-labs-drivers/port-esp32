@@ -29,7 +29,7 @@
  * turns ESP_ERR_INVALID_STATE after a transfer into NoDevice or Nack (docs/error-mapping.md).
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 #ifndef KB_PORT_ESP32_ERROR_HPP
 #define KB_PORT_ESP32_ERROR_HPP

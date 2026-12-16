@@ -1,6 +1,6 @@
 // The example pins from menuconfig (main/Kconfig.projbuild), as typed constants. Example code.
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #ifndef KB_PORT_ESP32_EXAMPLE_BOARD_PINS_HPP
 #define KB_PORT_ESP32_EXAMPLE_BOARD_PINS_HPP
 

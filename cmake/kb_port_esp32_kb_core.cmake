@@ -3,7 +3,7 @@
 # missing file stops the configure). Defines KB_PORT_ESP32_KB_CORE_DIR (the copy, for the test harness) and the
 # strict flags of the port's own translation units.
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 The port-esp32 authors
+# Copyright (c) 2026 Kokeb Labs
 include_guard(GLOBAL)
 
 set(KB_PORT_ESP32_KB_CORE_DIR "${CMAKE_CURRENT_LIST_DIR}/../third_party/kb-core")

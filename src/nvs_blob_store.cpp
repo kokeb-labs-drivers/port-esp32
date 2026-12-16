@@ -1,7 +1,7 @@
 // NvsBlobStore: the BlobStore rules (checks, the gate before the steps that can stall the core, the
 // marker of a written key, the read back, the result table) over NVS. Platform-free; every SDK call
 // goes through sdk.hpp (src/boundary/nvs_blob_store.cpp). SPDX-License-Identifier: MIT Copyright
-// (c) 2026 The port-esp32 authors
+// (c) 2026 Kokeb Labs
 #include "kb/port/esp32/nvs_blob_store.hpp"
 
 #include <algorithm>

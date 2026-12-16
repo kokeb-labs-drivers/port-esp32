@@ -14,7 +14,7 @@
  * the ESP32's 2-byte continuous-mode results (type 1).
  *
  * Test code. SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 #ifndef KB_FAKE_ESP_IDF_H
 #define KB_FAKE_ESP_IDF_H

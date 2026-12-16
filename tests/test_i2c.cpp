@@ -1,6 +1,6 @@
 // I2cController over the fake i2c_master: every member, every result and the bus recovery.
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <condition_variable>
 #include <mutex>
 #include <thread>
