@@ -1,7 +1,7 @@
 // Boundary file (deviations/boundary-files.yml): the CAN seam for chips without a TWAI controller
 // (CMakeLists.txt picks it, instead of can.cpp, when SOC_TWAI_SUPPORTED is not set). Every call
 // reports ESP_ERR_NOT_SUPPORTED, which the port maps to kb::Status::Unsupported, and touches
-// nothing. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// nothing. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <cstdint>
 
 #include "esp_err.h"

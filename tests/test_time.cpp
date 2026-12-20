@@ -1,5 +1,5 @@
 // Clock and BusyWait over the fake esp_timer and esp_rom. Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include "support.hpp"
 
 KB_TEST("clock: Now is esp_timer_get_time in microseconds and never goes back") {

@@ -1,5 +1,5 @@
 // PwmChannel over the fake ledc: the resolution search, duty rounding, enabling, shared timers and
-// every refusal. Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// every refusal. Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include "support.hpp"
 
 namespace {

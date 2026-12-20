@@ -3,7 +3,7 @@
 // ended, remove_device refuses a device with a transaction in flight): frames, waits sized to the
 // wire time, late and never-ending transactions, clock changes and every refusal.
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <vector>
 
 #include "support.hpp"

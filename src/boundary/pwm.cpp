@@ -1,7 +1,7 @@
 // Boundary file (deviations/boundary-files.yml): the LEDC (PWM) calls of ESP-IDF v5.5 behind
 // sdk.hpp. Each function converts its arguments, calls the SDK and returns its esp_err_t.
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <cstdint>
 
 #include "driver/ledc.h"

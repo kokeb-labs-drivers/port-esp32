@@ -1,6 +1,6 @@
 // The esp_err_t mapping (error.hpp) and the last-error record.
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include "support.hpp"
 
 namespace e = kb::port::esp32::esp_err;

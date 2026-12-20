@@ -1,6 +1,6 @@
 // Boundary file (deviations/boundary-files.yml): the die temperature sensor of ESP-IDF v5.5 behind
 // sdk.hpp, for the chips that have one (CMakeLists.txt picks this file or its stand-in
-// no_tsens.cpp). SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// no_tsens.cpp). SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <cmath>
 #include <cstdint>
 

@@ -1,6 +1,6 @@
 # The examples' main component. The app source comes from app_config.yml (APP_SOURCE_FILE).
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 The port-esp32 authors
+# Copyright (c) 2026 Kokeb Labs
 if(NOT DEFINED APP_SOURCE_FILE)
   set(APP_SOURCE_FILE "${DEFAULT_SOURCE_FILE}")
 endif()

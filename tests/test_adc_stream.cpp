@@ -2,7 +2,7 @@
 // copied in the conversion-done interrupt with its time, the pool overflow as a separate counted
 // signal, the SDK pool drained without waiting, the shape check (B33) with the reported fallback,
 // the lap check, the IRAM-safe requirement, an idempotent start and the stall supervision. Test
-// code. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// code. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <array>
 #include <cstddef>
 #include <cstdint>

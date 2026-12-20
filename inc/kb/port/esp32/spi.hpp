@@ -58,7 +58,7 @@
  * is off (`ESP_ERR_NOT_FOUND`).
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 #ifndef KB_PORT_ESP32_SPI_HPP
 #define KB_PORT_ESP32_SPI_HPP

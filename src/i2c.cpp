@@ -2,7 +2,7 @@
 // opted-in address probe) and bus recovery. Platform-free; every SDK call goes through sdk.hpp
 // (src/boundary/i2c.cpp).
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <algorithm>
 // Lock-free claims, counters and flags shared between tasks (deviations/deviations.yml, DEV-003).
 // misra-lint: ignore KB-CPP-012

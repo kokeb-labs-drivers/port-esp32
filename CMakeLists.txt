@@ -6,7 +6,7 @@
 # kb-core comes from find_package(kb) when it is installed, else from the pinned copy in third_party/kb-core
 # (tools/kb_core_snapshot.py; every file is checked against third_party/kb-core.lock at configure time).
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 The port-esp32 authors
+# Copyright (c) 2026 Kokeb Labs
 cmake_minimum_required(VERSION 3.25)
 
 # One source per public header (src/<stem>.cpp; tools/check_layout.py checks it), plus the internal claim tables.

@@ -7,7 +7,7 @@
 // (docs/peripherals/can.md, "ESP-IDF 6"): the v6 branch adds the receive queue, the transmit slots
 // and the counters the platform-free logic expects, so CanController does not change.
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <array>
 #include <atomic>
 #include <cstddef>

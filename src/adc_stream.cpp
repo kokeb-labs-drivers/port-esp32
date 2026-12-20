@@ -3,7 +3,7 @@
 // component's linker fragment when CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE is set). Platform-free;
 // every SDK call goes through sdk.hpp (src/boundary/adc.cpp).
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include "kb/port/esp32/adc_stream.hpp"
 
 #include <array>

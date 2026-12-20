@@ -1,6 +1,6 @@
 // Clock and BusyWait: thin forwarding of the clock and the busy-wait delay. Platform-free; every
 // SDK call goes through sdk.hpp (src/boundary/time.cpp). SPDX-License-Identifier: MIT Copyright (c)
-// 2026 The port-esp32 authors
+// 2026 Kokeb Labs
 #include "kb/port/esp32/time.hpp"
 #include "kb/interfaces/types.hpp"
 #include "kb/utils/time.hpp"

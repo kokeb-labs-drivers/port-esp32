@@ -1,7 +1,7 @@
 // The port's self test: every contract once on the bare board, with no external chip (clock, busy wait,
 // log, GPIO, PWM, ADC, I2C and SPI buses, CAN in no-ack mode, UART, one record in NVS). Example code.
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <array>
 #include <cinttypes>
 #include <cstdint>

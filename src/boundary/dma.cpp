@@ -5,7 +5,7 @@
 // helper and esp_dma_mem_info_t); the v6 branch of DmaMemoryUsable applies the same rule from the
 // calls that remain (docs/dma.md, "ESP-IDF 6").
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <bit>
 #include <cstddef>
 #include <cstdint>

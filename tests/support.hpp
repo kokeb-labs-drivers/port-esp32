@@ -1,6 +1,6 @@
 // Shared by the host tests: the harness, the fake's control and the port's public headers.
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #ifndef KB_PORT_ESP32_TEST_SUPPORT_HPP
 #define KB_PORT_ESP32_TEST_SUPPORT_HPP
 

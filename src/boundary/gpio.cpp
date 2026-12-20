@@ -1,7 +1,7 @@
 // Boundary file (deviations/boundary-files.yml): the GPIO calls of ESP-IDF v5.5 behind sdk.hpp.
 // Each function converts its arguments, calls the SDK and returns its esp_err_t. Chip differences
 // use the SDK's capability macros (soc/soc_caps.h) here and nowhere else. SPDX-License-Identifier:
-// MIT Copyright (c) 2026 The port-esp32 authors
+// MIT Copyright (c) 2026 Kokeb Labs
 #include <bit>
 #include <cstdint>
 

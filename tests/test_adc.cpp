@@ -1,5 +1,5 @@
 // AdcChannel over the fake adc_oneshot and adc_cali: shared units, calibration, the unit's lock and
-// every refusal. Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// every refusal. Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include "support.hpp"
 
 namespace {

@@ -39,7 +39,7 @@
  * | other | The SDK refused a step; `LastError().Detail()` is the `esp_err_t`. The TWDT may hold the new timeout and panic setting with no task subscribed; arm again |
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 // clang-format on
 #ifndef KB_PORT_ESP32_WATCHDOG_HPP

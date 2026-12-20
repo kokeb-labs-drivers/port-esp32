@@ -1,6 +1,6 @@
 // Shared helpers of the DMA bench apps (bench.hpp).
 // Bench code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include "bench.hpp"
 
 #include <cinttypes>

@@ -4,7 +4,7 @@
 // ESP-IDF fakes; the conformance rigs (port_rig.hpp) drive it. It behaves as ESP-IDF v5.5 does
 // where the port depends on it: a started SPI transaction cannot be stopped, only waited for; a
 // queued transaction's end is reported once; the receive descriptor may round up (the engine's
-// knob). Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// knob). Test code. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <array>
 #include <cstddef>
 #include <cstdint>

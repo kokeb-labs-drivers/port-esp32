@@ -3,7 +3,7 @@
 // atomic instructions (ESP32-C2, ESP32-C3).
 //
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 //
 // kb_port_irq_save() raises the interrupt level to FreeRTOS's maximum
 // (portSET_INTERRUPT_MASK_FROM_ISR) and returns the level it replaced; kb_port_irq_restore(state)

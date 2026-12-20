@@ -25,7 +25,7 @@
  * runs in interrupt context and may only use the `...FromIsr` calls of kb::rtos.
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 #ifndef KB_PORT_ESP32_GPIO_HPP
 #define KB_PORT_ESP32_GPIO_HPP

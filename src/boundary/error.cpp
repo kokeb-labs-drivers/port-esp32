@@ -1,6 +1,6 @@
 // Boundary file (deviations/boundary-files.yml): checks the esp_err_t values that
 // kb/port/esp32/error.hpp names against ESP-IDF v5.5, so a change in the SDK stops the build. No
-// code. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// code. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include "kb/port/esp32/error.hpp"
 #include "esp_err.h"
 

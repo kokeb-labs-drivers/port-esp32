@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests of tools/check_layout.py on small trees: the good layout passes, each way back to a combined file fails.
 SPDX-License-Identifier: MIT
-Copyright (c) 2026 The port-esp32 authors
+Copyright (c) 2026 Kokeb Labs
 """
 import pathlib
 import sys

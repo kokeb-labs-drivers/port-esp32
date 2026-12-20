@@ -29,7 +29,7 @@
  * mode the RTS pin drives the transceiver's DE input in hardware (`UART_MODE_RS485_HALF_DUPLEX`).
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 #ifndef KB_PORT_ESP32_UART_HPP
 #define KB_PORT_ESP32_UART_HPP
