@@ -12,4 +12,5 @@ Thank you for helping. This repository follows the
 
 A new header `x.hpp` comes with `src/x.cpp` and `src/boundary/x.cpp` (`tools/check_layout.py`). ESP-IDF headers
 belong only in the boundary files listed in `deviations/boundary-files.yml`; a new MISRA finding
-there gets a record in `deviations/deviations.yml`. Questions: <kokeblabs@gmail.com>.
+there gets a record in `deviations/deviations.yml`. Questions:
+[GitHub Discussions](https://github.com/kokeb-labs/.github/discussions).
