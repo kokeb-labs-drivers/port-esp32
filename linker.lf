@@ -3,7 +3,7 @@
 # producer code it instantiates) runs from IRAM, so a conversion-done interrupt is served while the flash cache is
 # off (NVS or OTA writes). The boundary's callbacks are IRAM_ATTR in src/boundary/adc.cpp. Docs: docs/dma.md.
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 The port-esp32 authors
+# Copyright (c) 2026 Kokeb Labs
 [mapping:kb_port_esp32]
 archive: libkb_port_esp32.a
 entries:

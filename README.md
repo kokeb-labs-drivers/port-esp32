@@ -92,5 +92,5 @@ pins and clocks, timing limits and the error mapping, plus the [error mapping](d
 
 ## Licence
 
-MIT, copyright The port-esp32 authors ([LICENSE](LICENSE)). Contact:
+MIT, copyright Kokeb Labs ([LICENSE](LICENSE)). Contact:
 [GitHub Discussions](https://github.com/kokeb-labs/.github/discussions).

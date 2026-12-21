@@ -3,7 +3,7 @@
 // quarantine), Cancel only with a confirmed end, the DMA error flags, Recover, the admission rules
 // and the cache hooks of a Maintained region.
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <array>
 #include <cstddef>
 #include <cstdint>

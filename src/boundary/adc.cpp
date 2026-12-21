@@ -5,7 +5,7 @@
 // nowhere else. The two continuous-mode callbacks run in the SDK's interrupt and are IRAM_ATTR;
 // what they touch (the stream table, the port's stream object) is in internal RAM.
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <array>
 #include <bit>
 #include <cstddef>

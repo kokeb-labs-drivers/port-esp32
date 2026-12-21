@@ -1,6 +1,6 @@
 ---
-# Developer Certificate of Origin: every commit of a pull request is signed off by its author. Calls
-# kokeb-labs/ci-tools dco.
+# Developer Certificate of Origin: every commit of an outside contributor's pull request is signed off by its
+# author; members and the maintainer need no sign-off on their own commits. Calls kokeb-labs/ci-tools dco.
 name: DCO
 
 on:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   dco:
     name: Sign-off
-    uses: kokeb-labs/ci-tools/.github/workflows/dco.yml@dc7332736ae931501f30513c33d0c51e9c693a80 # v1
+    uses: kokeb-labs/ci-tools/.github/workflows/dco.yml@6e1a2c05bdfca17691e7f8ae9861b75cada52d9e # v1.33.0
     permissions:
       contents: read
       pull-requests: read

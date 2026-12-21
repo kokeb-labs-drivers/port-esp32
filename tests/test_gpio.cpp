@@ -1,6 +1,6 @@
 // OutputPin and InputPin over the fake gpio driver: levels, toggling, claims, pulls and interrupts.
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include "support.hpp"
 
 namespace {

@@ -1,5 +1,5 @@
 // Boundary file (deviations/boundary-files.yml): the NVS calls of ESP-IDF v5.5 (nvs_flash
-// component) behind sdk.hpp. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// component) behind sdk.hpp. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <cstddef>
 #include <cstdint>
 #include <span>

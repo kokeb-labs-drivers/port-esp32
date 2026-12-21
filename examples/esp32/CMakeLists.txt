@@ -5,7 +5,7 @@
 #   idf.py -DAPP_TYPE=port_selftest -DAPP_SOURCE_FILE=port_selftest.cpp -DBUILD_TYPE=Release build
 # Components: kb (the pinned kb-core copy), kb_port_esp32 (this repository).
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 The port-esp32 authors
+# Copyright (c) 2026 Kokeb Labs
 cmake_minimum_required(VERSION 3.16)
 
 set(DEFAULT_APP_TYPE "port_selftest" CACHE STRING "Default app for the requirements phase")

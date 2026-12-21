@@ -7,7 +7,7 @@
 One light and one dark SVG per board, in the Kokeb figure colours (the tokens of the shared figure kit), sized for a
 phone (360 px wide). The pins are the bench pins of tests/target/dma/main/bench.hpp; a change there is a change here.
 SPDX-License-Identifier: MIT
-Copyright (c) 2026 The port-esp32 authors
+Copyright (c) 2026 Kokeb Labs
 """
 
 from __future__ import annotations

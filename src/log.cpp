@@ -1,7 +1,7 @@
 // LogSink: cuts a line to kLogMaxLine and forwards it. Platform-free; every SDK call goes through
 // sdk.hpp (src/boundary/log.cpp).
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <algorithm>
 #include <cstddef>
 #include <span>

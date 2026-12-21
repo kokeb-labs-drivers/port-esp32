@@ -35,7 +35,7 @@
  * | `InvalidArgument`, `Fault`, ... | The SDK refused the setup or the reading; `Detail()` is the `esp_err_t` |
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 // clang-format on
 #ifndef KB_PORT_ESP32_SYSTEM_HPP

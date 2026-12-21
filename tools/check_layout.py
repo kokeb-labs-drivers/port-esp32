@@ -16,7 +16,7 @@ Rules (the allow-lists are in tools/layout.yml, every entry with its reason):
 A file named after two components (adc_pwm.cpp, esp32_bus_boundary.cpp) matches no rule, so the combined-file
 pattern cannot come back.
 SPDX-License-Identifier: MIT
-Copyright (c) 2026 The port-esp32 authors
+Copyright (c) 2026 Kokeb Labs
 """
 import argparse
 import pathlib

@@ -1,7 +1,7 @@
 // Boundary file (deviations/boundary-files.yml): the SPI master calls of ESP-IDF v5.5 behind
 // sdk.hpp. Each function converts its arguments, calls the SDK and returns its esp_err_t; the SDK
 // handles, the transaction descriptors and the DMA buffers live in the tables below, indexed by
-// host number or slot. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// host number or slot. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <algorithm>
 #include <array>
 #include <cstddef>

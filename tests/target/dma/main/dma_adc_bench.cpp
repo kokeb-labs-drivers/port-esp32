@@ -7,7 +7,7 @@
 // flagged), ADC-NVS (NVS writes while streaming, IRAM-safe), ADC-STALL (the conversions stopped:
 // the supervisor sees a stall and asks for a restart), ADC-HEAP (no allocation after start),
 // ADC-SHAPE (a board shape that differs: DMA refused, the fallback reported). Bench code.
-// SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <algorithm>
 #include <array>
 #include <cinttypes>

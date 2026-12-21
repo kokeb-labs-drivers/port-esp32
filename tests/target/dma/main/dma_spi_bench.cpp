@@ -4,7 +4,7 @@
 // Items: SPI-5B (T8 on the ESP32: 5-byte receive, canaries after it), SPI-1028, SPI-UNALIGNED,
 // SPI-PSRAM (ESP32-S3 with PSRAM), SPI-ZEROCOPY, SPI-LATE (a transfer that ends after its
 // deadline), SPI-HEAP (no allocation after start), SPI-GDMA (no free DMA channel: the reported
-// fallback). Bench code. SPDX-License-Identifier: MIT Copyright (c) 2026 The port-esp32 authors
+// fallback). Bench code. SPDX-License-Identifier: MIT Copyright (c) 2026 Kokeb Labs
 #include <algorithm>
 #include <array>
 #include <cinttypes>

@@ -8,7 +8,7 @@
  * from an interrupt. Both types hold no state; any number of them may exist.
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 #ifndef KB_PORT_ESP32_TIME_HPP
 #define KB_PORT_ESP32_TIME_HPP

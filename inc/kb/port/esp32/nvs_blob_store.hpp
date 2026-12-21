@@ -58,7 +58,7 @@
  * takes as long as the partition's garbage collection needs.
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 // clang-format on
 #ifndef KB_PORT_ESP32_NVS_BLOB_STORE_HPP

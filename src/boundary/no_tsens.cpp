@@ -1,6 +1,6 @@
 // Boundary file (deviations/boundary-files.yml): the stand-in for tsens.cpp on a chip without the
 // die temperature sensor; every call reports Unsupported. SPDX-License-Identifier: MIT Copyright
-// (c) 2026 The port-esp32 authors
+// (c) 2026 Kokeb Labs
 #include <cstdint>
 
 #include "esp_err.h"

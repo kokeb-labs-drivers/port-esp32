@@ -3,7 +3,7 @@
  * @brief The version of the ESP32 port (CMakeLists.txt and idf_component.yml carry the same).
  *
  * SPDX-License-Identifier: MIT
- * Copyright (c) 2026 The port-esp32 authors
+ * Copyright (c) 2026 Kokeb Labs
  */
 #ifndef KB_PORT_ESP32_VERSION_HPP
 #define KB_PORT_ESP32_VERSION_HPP

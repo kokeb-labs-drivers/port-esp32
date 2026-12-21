@@ -1,6 +1,6 @@
 // Boundary file (deviations/boundary-files.yml): the reset reason and restart of ESP-IDF v5.5
 // behind sdk.hpp (the die temperature sensor is tsens.cpp). SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <cstdint>
 
 #include "esp_err.h"

@@ -1,6 +1,6 @@
 // System: the reset cause read once per boot, restart and the die temperature. Platform-free; every
 // SDK call goes through sdk.hpp (src/boundary/system.cpp). SPDX-License-Identifier: MIT Copyright
-// (c) 2026 The port-esp32 authors
+// (c) 2026 Kokeb Labs
 #include "kb/port/esp32/system.hpp"
 
 // Lock-free phases shared between tasks (deviations/deviations.yml, DEV-003).

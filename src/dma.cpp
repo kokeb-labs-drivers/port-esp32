@@ -1,7 +1,7 @@
 // EspCacheOps and the start-time placement check of DMA memory. Platform-free; the cache sync, the
 // barrier and the memory queries go through sdk.hpp (src/boundary/dma.cpp).
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include "kb/port/esp32/dma.hpp"
 
 #include <cstddef>

@@ -1,7 +1,7 @@
 // Uart over the fake uart driver: framing, the bounded FIFO writer, the first-byte reader, latched
 // errors, baud changes, RS-485 and every refusal.
 // Test code. SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <vector>
 
 #include "support.hpp"

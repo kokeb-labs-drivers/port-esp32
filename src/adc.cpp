@@ -2,7 +2,7 @@
 // calibration state and the raw and millivolt reads. Platform-free; every SDK call goes through
 // sdk.hpp (the ADC part, implemented in src/boundary/adc.cpp).
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 The port-esp32 authors
+// Copyright (c) 2026 Kokeb Labs
 #include <algorithm>
 #include <array>
 // Lock-free claims, counters and flags shared between tasks (deviations/deviations.yml, DEV-003).
