@@ -34,7 +34,8 @@ outputs() { # outputs <build folder> <tool prefix> <out folder>: the files compa
   cp "$1"/kb_port_esp32_port_selftest.bin "$1/bootloader/bootloader.bin" "$1/partition_table/partition-table.bin" "$3/"
   (cd "$1/esp-idf/kb_port_esp32" && find . -name '*.obj' -print0 | sort -z) |
     while IFS= read -r -d '' f; do
-      "$2objcopy" --strip-debug "$1/esp-idf/kb_port_esp32/$f" "$3/objects/$(basename "$f")"
+      mkdir -p "$3/objects/$(dirname "$f")" # src/ and src/boundary/ hold files of the same name
+      "$2objcopy" --strip-debug "$1/esp-idf/kb_port_esp32/$f" "$3/objects/$f"
     done
 }
 
@@ -44,7 +45,7 @@ echo "build 2 (esp32c6) ..."; build "$work/second-and-longer-directory-name/repo
 outputs "$work/a/build" riscv32-esp-elf- "$work/out1"
 outputs "$work/second-and-longer-directory-name/build" riscv32-esp-elf- "$work/out2"
 count="$(find "$work/out1" -type f | wc -l)"
-[ "$count" -ge 20 ] || { echo "error: only $count files to compare"; exit 1; }
+[ "$count" -ge 35 ] || { echo "error: only $count files to compare"; exit 1; }
 rc=0
 if diff -r "$work/out1" "$work/out2"; then
   (cd "$work/out1" && sha256sum ./*.bin)
