@@ -28,7 +28,7 @@ any duty.
 | `kb_port_esp32_minimal_tests` | The same boundary files built for a chip without TWAI, with line-fitting calibration, ESP-IDF v6's I2C code and a 100 Hz tick; and the GPIO ISR service installed by the application |
 | `kb_port_esp32_compile_fail_*` | Misuse is a compile error: a `*Ref` of the wrong contract, a copied controller, an output pin as an input |
 | `kb_port_esp32_header_checks` | Each public header compiles on its own as ISO C++20 with the strict flags |
-| `fuzz_*_replay` | The fuzz targets of `tests/fuzz` over their seed corpora: raw ADC result bytes through `AdcStream::Decode()`, and received CAN frames through both TWAI drivers |
+| `fuzz_replay_*` | The fuzz targets of `tests/fuzz` over their seed corpora: raw ADC result bytes through `AdcStream::Decode()`, and received CAN frames through both TWAI drivers |
 | `static_assert`s in `port.hpp` and beside each type | Each type satisfies its concepts and converts to its `*Ref` |
 
 ```bash

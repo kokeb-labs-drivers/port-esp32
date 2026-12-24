@@ -24,7 +24,10 @@ echo "CONFIG_APP_REPRODUCIBLE_BUILD=y" >"$work/repro.defaults"
 build() { # build <source copy> <build folder> <target>
   mkdir -p "$1"
   tar -C "$src" --exclude=.git --exclude='./build*' -cf - . | tar -xf - -C "$1"
-  idf.py -C "$1/examples/esp32" -B "$2" -DIDF_TARGET="$3" -DKB_PORT_ESP32_STACK_USAGE=ON \
+  # ESP-IDF maps its own, the project's and the build folder's paths; the port's sources lie above the project, so
+  # their folder is mapped here (the application binary carries a hash of the ELF, debug paths included).
+  local map="-ffile-prefix-map=$1=/port"
+  CFLAGS="$map" CXXFLAGS="$map" ASMFLAGS="$map" idf.py -C "$1/examples/esp32" -B "$2" -DIDF_TARGET="$3" -DKB_PORT_ESP32_STACK_USAGE=ON \
     -DSDKCONFIG_DEFAULTS="$1/examples/esp32/sdkconfig.defaults;$work/repro.defaults" build >"$2.log" 2>&1 ||
     { tail -40 "$2.log"; return 1; }
 }
@@ -45,12 +48,18 @@ outputs "$work/a/build" riscv32-esp-elf- "$work/out1"
 outputs "$work/second-and-longer-directory-name/build" riscv32-esp-elf- "$work/out2"
 count="$(find "$work/out1" -type f | wc -l)"
 [ "$count" -ge 20 ] || { echo "error: only $count files to compare"; exit 1; }
-if ! diff -r "$work/out1" "$work/out2"; then echo "FAIL: the two builds differ (files above)"; exit 1; fi
-(cd "$work/out1" && sha256sum ./*.bin)
-echo "PASS reproducible: $count files are byte for byte equal"
+rc=0
+if diff -r "$work/out1" "$work/out2"; then
+  (cd "$work/out1" && sha256sum ./*.bin)
+  echo "PASS reproducible: $count files are byte for byte equal"
+else
+  echo "FAIL: the two builds differ (files above)"
+  diff <(strings "$work/out1/kb_port_esp32_port_selftest.bin") <(strings "$work/out2/kb_port_esp32_port_selftest.bin") |
+    head -20 || true
+  rc=1
+fi
 
 echo "build for the esp32s3 budgets ..."; build "$work/s3/repo" "$work/s3/build" esp32s3
-rc=0
 python3 -I "$src/tools/size_budgets.py" --target esp32c6 --prefix riscv32-esp-elf- \
   --objects "$work/a/build/esp-idf/kb_port_esp32" || rc=1
 python3 -I "$src/tools/size_budgets.py" --target esp32s3 --prefix xtensa-esp32s3-elf- \
