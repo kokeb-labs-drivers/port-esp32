@@ -7,6 +7,11 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Added
 
+- CI quality gates: an SPDX SBOM with the vendored kb-core; mutation testing (report only); libFuzzer targets for the
+  ADC result decoding and both CAN receive paths (`tests/fuzz`, replayed by CTest); MC/DC gated at 90 %;
+  ThreadSanitizer on the host tests (`tools/tsan.sh`); a reproducible-build check of the ESP32-C6 binaries and size,
+  stack-frame and no-heap budgets of the port's objects (`tools/idf_checks.sh`, `KB_PORT_ESP32_STACK_USAGE`).
+
 - `gcovr.cfg` with `merge-mode-functions = separate`: coverage over the two test libraries that compile the v5.5 and the
   v6 body of `can.cpp` and `dma.cpp` no longer aborts on a function that sits on two lines. Both bodies are counted
   (`can.cpp`: 314 lines, 30 functions); the floors are unchanged.

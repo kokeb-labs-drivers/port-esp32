@@ -1,0 +1,26 @@
+---
+# Reproducible build and size/stack budgets on real targets (tools/idf_checks.sh), in the pinned ESP-IDF v5.5 image
+# (the same digest as ci-cmake-matrix.yml).
+name: Target checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Reproducible build, size and stack budgets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build twice, compare, measure
+        env:
+          IMAGE: "espressif/idf:v5.5.6@sha256:bf72fe7a15c22849a9a94147301165a545fb8905d97c176cf748e3e4614cac84"
+        run: docker run --rm -v "$PWD:/repo:ro" "$IMAGE" bash /repo/tools/idf_checks.sh

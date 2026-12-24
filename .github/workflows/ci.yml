@@ -58,7 +58,7 @@ jobs:
           fi
           skippable="dco"
           if [ "$code" = false ]; then
-            skippable="dco host quality misra lint cross targets layering"
+            skippable="dco host quality misra lint cross targets layering mutation tsan target-checks"
           fi
           { echo "code=$code"; echo "skippable=$skippable"; } >> "$GITHUB_OUTPUT"
           echo "Code jobs run: $code"
@@ -105,6 +105,31 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     uses: ./.github/workflows/ci-layering.yml
 
+  sbom:
+    name: SBOM
+    uses: ./.github/workflows/ci-sbom.yml
+
+  mutation:
+    name: Mutation
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/ci-mutation.yml
+    with:
+      changed_only: ${{ github.event_name == 'pull_request' }}
+      base_ref: ${{ github.event.pull_request.base.sha }}
+
+  tsan:
+    name: ThreadSanitizer
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/ci-tsan.yml
+
+  target-checks:
+    name: Target checks
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/ci-target-checks.yml
+
   docs:
     name: Docs
     uses: ./.github/workflows/ci-docs.yml
@@ -125,7 +150,7 @@ jobs:
 
   ci-gate:
     name: CI gate
-    needs: [changes, host, quality, misra, lint, cross, targets, layering, docs, handbook, dco]
+    needs: [changes, host, quality, misra, lint, cross, targets, layering, sbom, mutation, tsan, target-checks, docs, handbook, dco]
     if: always()
     uses: kokeb-labs/ci-tools/.github/workflows/ru-ci-gate.yml@dc7332736ae931501f30513c33d0c51e9c693a80 # v1
     permissions:

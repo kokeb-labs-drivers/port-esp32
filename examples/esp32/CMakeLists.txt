@@ -31,4 +31,10 @@ if(NOT DEFINED SDKCONFIG)
 endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+# For the reproducible-build check (tools/idf_checks.sh): CONFIG_APP_REPRODUCIBLE_BUILD maps ESP-IDF's, the project's
+# and the build folder's paths, but the port's sources and kb-core lie above the project, so their folder is mapped too.
+if(KB_PORT_ESP32_MAP_PATHS)
+  get_filename_component(_port_root "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
+  idf_build_set_property(COMPILE_OPTIONS "-ffile-prefix-map=${_port_root}=/port" APPEND)
+endif()
 project(kb_port_esp32_${APP_TYPE})

@@ -60,6 +60,10 @@ if(ESP_PLATFORM)
   # The conversion warnings are on for the logic only: ESP-IDF's own headers do not build cleanly with them (the
   # host build of the boundary files over the fakes has every warning of kb-core's strict set).
   target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wshadow -Werror)
+  # For the stack budgets (tools/idf_checks.sh): one .su file beside each object of the port.
+  if(KB_PORT_ESP32_STACK_USAGE)
+    target_compile_options(${COMPONENT_LIB} PRIVATE -fstack-usage)
+  endif()
   return()
 endif()
 
@@ -69,6 +73,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(KB_PORT_ESP32_BUILD_TESTS "Build the host tests against the ESP-IDF fakes" OFF)
+option(KB_PORT_ESP32_BUILD_FUZZERS "With the tests, build the libFuzzer targets of tests/fuzz (Clang)" OFF)
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/kb_port_esp32_kb_core.cmake")
 
 # The public headers: platform-free, no SDK type in a signature. Off target this is all a consumer gets (for

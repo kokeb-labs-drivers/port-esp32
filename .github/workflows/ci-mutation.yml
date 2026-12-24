@@ -1,0 +1,43 @@
+---
+# Mutation testing of the port's headers and sources: one generated edit at a time (ci-tools ru-mutation, pinned to
+# the commit of v1.33.0), each built and tested with ctest; a mutant no test kills is a guard no test checks. Report
+# only (`enforce: false`): the survivors are annotations and the report artifact, and no run fails on them. A pull
+# request mutates only the lines it changes; a push to main or a tag mutates everything.
+name: Mutation
+
+on:
+  workflow_call:
+    inputs:
+      changed_only:
+        description: "Mutate only the code changed since base_ref (pull requests); false mutates everything"
+        type: boolean
+        required: false
+        default: false
+      base_ref:
+        description: "The pull request's base sha; the diff is base_ref...HEAD"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: Mutation testing
+    uses: kokeb-labs/ci-tools/.github/workflows/ru-mutation.yml@6e1a2c05bdfca17691e7f8ae9861b75cada52d9e  # v1.33.0
+    permissions:
+      contents: read
+    with:
+      level: high
+      enforce: false
+      changed_only: ${{ inputs.changed_only }}
+      base_ref: ${{ inputs.base_ref }}
+      # The leading space keeps the value from being read as an option by the mutation tool's argument parser.
+      cmake_args: " -DKB_PORT_ESP32_BUILD_TESTS=ON"
+      mutate_paths: "inc src"
+      mode: generated
+      shards: "8"
+      workers: "2"
+      build_parallel: "2"
+      timeout_minutes: "150"
