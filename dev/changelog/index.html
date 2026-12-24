@@ -1154,6 +1154,12 @@
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>CI quality gates: an SPDX SBOM with the vendored kb-core; mutation testing (report only); libFuzzer targets for the
+  ADC result decoding and both CAN receive paths (<code>tests/fuzz</code>, replayed by CTest); MC/DC gated at 90 %;
+  ThreadSanitizer on the host tests (<code>tools/tsan.sh</code>); a reproducible-build check of the ESP32-C6 binaries and size,
+  stack-frame and no-heap budgets of the port's objects (<code>tools/idf_checks.sh</code>, <code>KB_PORT_ESP32_STACK_USAGE</code>).</p>
+</li>
+<li>
 <p><code>gcovr.cfg</code> with <code>merge-mode-functions = separate</code>: coverage over the two test libraries that compile the v5.5 and the
   v6 body of <code>can.cpp</code> and <code>dma.cpp</code> no longer aborts on a function that sits on two lines. Both bodies are counted
   (<code>can.cpp</code>: 314 lines, 30 functions); the floors are unchanged.</p>

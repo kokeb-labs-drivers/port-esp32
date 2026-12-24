@@ -1380,6 +1380,10 @@ any duty.</p>
 <td>Each public header compiles on its own as ISO C++20 with the strict flags</td>
 </tr>
 <tr>
+<td><code>fuzz_replay_*</code></td>
+<td>The fuzz targets of <code>tests/fuzz</code> over their seed corpora: raw ADC result bytes through <code>AdcStream::Decode()</code>, and received CAN frames through both TWAI drivers</td>
+</tr>
+<tr>
 <td><code>static_assert</code>s in <code>port.hpp</code> and beside each type</td>
 <td>Each type satisfies its concepts and converts to its <code>*Ref</code></td>
 </tr>
@@ -1391,7 +1395,8 @@ any duty.</p>
 <p><code>tools/preflight.sh</code> runs what CI runs, before a push: the kb-core copy check, clang-format 20, the tests with Clang
 (strict flags) and GCC at -O2, ASan and UBSan, coverage at the high level's limits (lines 85 %, branches 75 %),
 lizard (CCN 15, 60 lines, 6 parameters), clang-tidy 20, <code>misra_lint --strict</code>, the handbook check, the layering
-check and the platform-free build. The MISRA scan runs in the ci-tools MISRA image; the ESP-IDF builds need
+check and the platform-free build. Not in the pre-flight: MC/DC (GCC 14), fuzzing, mutation testing,
+<code>tools/tsan.sh</code> (run it on Linux) and <code>tools/idf_checks.sh</code> (needs ESP-IDF). The MISRA scan runs in the ci-tools MISRA image; the ESP-IDF builds need
 ESP-IDF v5.5 (<code>idf.py</code>).</p>
 <h2 id="ci">CI<a class="headerlink" href="#ci" title="Permanent link">&para;</a></h2>
 <p>Every check is a caller of a <code>kokeb-labs/ci-tools</code> reusable workflow at a commit SHA (the <code>v1</code> tag when it was
@@ -1414,7 +1419,7 @@ pinned), joined by one gate
 <tr>
 <td><code>ci-quality.yml</code></td>
 <td><code>ru-host-quality</code></td>
-<td>Coverage, sanitizers and complexity at level high. <code>gcovr.cfg</code> (read by gcovr from the repository root, also by <code>tools/preflight.sh</code>) sets <code>merge-mode-functions = separate</code>: <code>dma.cpp</code> and <code>can.cpp</code> are compiled twice (the v5.5 body in <code>kb_port_esp32_full</code>, the v6 body in <code>kb_port_esp32_full_v6</code>), so a function such as <code>TwaiOpen</code> sits on two lines and the default strict merge aborts. The two bodies cover disjoint lines, so the line merge is exact and each body counts once towards the floors</td>
+<td>Coverage, sanitizers and complexity at level high, MC/DC gated at 90 % (measured 90.2 %), and libFuzzer with ASan and UBSan on <code>tests/fuzz</code> (120 s per target). <code>gcovr.cfg</code> (read by gcovr from the repository root, also by <code>tools/preflight.sh</code>) sets <code>merge-mode-functions = separate</code>: <code>dma.cpp</code> and <code>can.cpp</code> are compiled twice (the v5.5 body in <code>kb_port_esp32_full</code>, the v6 body in <code>kb_port_esp32_full_v6</code>), so a function such as <code>TwaiOpen</code> sits on two lines and the default strict merge aborts. The two bodies cover disjoint lines, so the line merge is exact and each body counts once towards the floors</td>
 </tr>
 <tr>
 <td><code>ci-misra.yml</code></td>
@@ -1440,6 +1445,26 @@ pinned), joined by one gate
 <td><code>ci-layering.yml</code></td>
 <td><code>ru-layering</code></td>
 <td>SDK headers only in boundary files, the poison build of the platform-free code</td>
+</tr>
+<tr>
+<td><code>ci-mutation.yml</code></td>
+<td><code>ru-mutation</code></td>
+<td>Mutation testing of <code>inc/</code> and <code>src/</code>, report only: changed lines on a pull request, everything on <code>main</code> and tags</td>
+</tr>
+<tr>
+<td><code>ci-tsan.yml</code></td>
+<td>own job</td>
+<td><code>tools/tsan.sh</code>: the host tests, the threaded ones among them, under ThreadSanitizer</td>
+</tr>
+<tr>
+<td><code>ci-sbom.yml</code></td>
+<td>own job</td>
+<td>The SPDX 2.3 SBOM of the release assets with the vendored kb-core (<code>tools/sbom_vendored.py</code>), kept as an artifact</td>
+</tr>
+<tr>
+<td><code>ci-target-checks.yml</code></td>
+<td>own job</td>
+<td><code>tools/idf_checks.sh</code>: the ESP32-C6 build reproduces byte for byte; size, static RAM, stack-frame and no-heap budgets of the port's objects for ESP32-C6 and ESP32-S3 (<code>tools/size_budgets.json</code>)</td>
 </tr>
 <tr>
 <td><code>ci-docs.yml</code></td>
