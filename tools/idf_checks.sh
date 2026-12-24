@@ -34,8 +34,11 @@ outputs() { # outputs <build folder> <tool prefix> <out folder>: the files compa
   cp "$1"/kb_port_esp32_port_selftest.bin "$1/bootloader/bootloader.bin" "$1/partition_table/partition-table.bin" "$3/"
   (cd "$1/esp-idf/kb_port_esp32" && find . -name '*.obj' -print0 | sort -z) |
     while IFS= read -r -d '' f; do
-      mkdir -p "$3/objects/$(dirname "$f")" # src/ and src/boundary/ hold files of the same name
-      "$2objcopy" --strip-debug "$1/esp-idf/kb_port_esp32/$f" "$3/objects/$f"
+      # CMake names an object's folder after the source's absolute path: keep the part below the source copy, since
+      # src/ and src/boundary/ hold files of the same name.
+      name="${f##*/repo/}"
+      mkdir -p "$3/objects/$(dirname "$name")"
+      "$2objcopy" --strip-debug "$1/esp-idf/kb_port_esp32/$f" "$3/objects/$name"
     done
 }
 
