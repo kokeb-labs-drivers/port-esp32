@@ -24,10 +24,7 @@ echo "CONFIG_APP_REPRODUCIBLE_BUILD=y" >"$work/repro.defaults"
 build() { # build <source copy> <build folder> <target>
   mkdir -p "$1"
   tar -C "$src" --exclude=.git --exclude='./build*' -cf - . | tar -xf - -C "$1"
-  # ESP-IDF maps its own, the project's and the build folder's paths; the port's sources lie above the project, so
-  # their folder is mapped here (the application binary carries a hash of the ELF, debug paths included).
-  local map="-ffile-prefix-map=$1=/port"
-  CFLAGS="$map" CXXFLAGS="$map" ASMFLAGS="$map" idf.py -C "$1/examples/esp32" -B "$2" -DIDF_TARGET="$3" -DKB_PORT_ESP32_STACK_USAGE=ON \
+  idf.py -C "$1/examples/esp32" -B "$2" -DIDF_TARGET="$3" -DKB_PORT_ESP32_STACK_USAGE=ON -DKB_PORT_ESP32_MAP_PATHS=ON \
     -DSDKCONFIG_DEFAULTS="$1/examples/esp32/sdkconfig.defaults;$work/repro.defaults" build >"$2.log" 2>&1 ||
     { tail -40 "$2.log"; return 1; }
 }
@@ -56,6 +53,10 @@ else
   echo "FAIL: the two builds differ (files above)"
   diff <(strings "$work/out1/kb_port_esp32_port_selftest.bin") <(strings "$work/out2/kb_port_esp32_port_selftest.bin") |
     head -20 || true
+  echo "paths in the ELF that differ:"
+  diff <(strings "$work/a/build/kb_port_esp32_port_selftest.elf" | grep / | LC_ALL=C sort -u) \
+    <(strings "$work/second-and-longer-directory-name/build/kb_port_esp32_port_selftest.elf" | grep / | LC_ALL=C sort -u) |
+    head -30 || true
   rc=1
 fi
 
