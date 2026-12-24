@@ -1,6 +1,6 @@
 ---
-# Coverage, sanitizers and complexity of the port's own code at level high (kb-core ADR-0011). Calls
-# kokeb-labs/ci-tools ru-host-quality.
+# Coverage (with MC/DC), sanitizers, complexity and fuzzing of the port's own code at level high (kb-core ADR-0011).
+# Calls kokeb-labs/ci-tools ru-host-quality.
 name: Host quality
 
 on:
@@ -18,4 +18,9 @@ jobs:
     with:
       level: high
       cmake_args: "-DKB_PORT_ESP32_BUILD_TESTS=ON"
+      # MC/DC (GCC condition coverage): level high only reports it; here it is gated at the measured value
+      # (90.2 %, 1685 of 1868 condition outcomes) so it cannot regress. A whole number: ru-host-quality skips others.
+      min_condition: "90"
+      # libFuzzer with ASan and UBSan on every fuzz_* target of tests/fuzz (120 s each at level high).
+      fuzz_cmake_args: "-DKB_PORT_ESP32_BUILD_FUZZERS=ON"
       library_paths: "inc src"

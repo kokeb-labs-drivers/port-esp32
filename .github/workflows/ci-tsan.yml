@@ -1,0 +1,39 @@
+---
+# The host tests under ThreadSanitizer (tools/tsan.sh). ru-host-quality runs ASan and UBSan only, which do not see
+# data races, so this job is the repository's own.
+name: ThreadSanitizer
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tsan:
+    name: Host tests under ThreadSanitizer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install clang 18, the ThreadSanitizer runtime, CMake and Ninja
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if sudo timeout 180 apt-get update -q &&
+              sudo timeout 600 apt-get install -y -q --no-install-recommends clang-18 libclang-rt-18-dev cmake ninja-build; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then echo "::error::apt-get install failed"; exit 1; fi
+            sleep 10
+          done
+          clang++-18 --version | head -1
+      # The runner kernel's address randomisation is wider than the ThreadSanitizer runtime of clang 18 maps.
+      - name: Lower the address randomisation
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Build and test under ThreadSanitizer
+        run: tools/tsan.sh "$RUNNER_TEMP/port-tsan"

@@ -1,0 +1,69 @@
+---
+# The release's SBOM, built and checked on every run: the SPDX 2.3 document of ci-tools tools/release_assets (the
+# script ru-release-firmware runs on a tag, pinned to the commit of ci-tools v1.33.0), built on a local throwaway
+# tag, with the dependencies it cannot see added by tools/sbom_vendored.py. Nothing is pushed or published.
+name: SBOM
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  sbom:
+    name: SPDX SBOM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout the release asset script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: kokeb-labs/ci-tools
+          ref: 6e1a2c05bdfca17691e7f8ae9861b75cada52d9e  # v1.33.0
+          path: .release-assets
+          sparse-checkout: tools/release_assets
+          persist-credentials: false
+
+      - name: Build the SBOM
+        run: |
+          set -euo pipefail
+          # A local tag in the runner's copy: the script reads the tagged commit. It is never pushed.
+          git tag v0.0.0-sbom-check HEAD
+          python3 -I .release-assets/tools/release_assets/release_assets.py \
+            --tag v0.0.0-sbom-check --out "$RUNNER_TEMP/sbom"
+          mkdir -p sbom
+          cp "$RUNNER_TEMP"/sbom/*.spdx.json sbom/
+          python3 -I tools/sbom_vendored.py sbom/*.spdx.json
+
+      - name: Check the SBOM
+        env:
+          DEPENDENCIES: "1"
+        run: |
+          set -euo pipefail
+          f="$(ls sbom/*.spdx.json)"
+          jq -e --arg sha "$(git rev-parse HEAD)" --argjson deps "$DEPENDENCIES" '
+            .spdxVersion == "SPDX-2.3"
+            and .dataLicense == "CC0-1.0"
+            and (.relationships | map(select(.relationshipType == "DESCRIBES")) | length) == 1
+            and (.relationships | map(select(.relationshipType == "DEPENDS_ON")) | length) == $deps
+            and ([.packages[] | tostring] | join(" ") | contains($sha))' "$f" >/dev/null
+          {
+            echo '### SBOM'
+            jq -r '"SPDX " + .spdxVersion + ", " + (.packages | length | tostring) + " package(s): "
+                   + ([.packages[].name] | join(", "))' "$f"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: sbom-spdx
+          path: sbom/*.spdx.json
+          if-no-files-found: error
+          retention-days: 30

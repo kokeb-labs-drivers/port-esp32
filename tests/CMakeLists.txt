@@ -5,6 +5,12 @@
 # Copyright (c) 2026 Kokeb Labs
 set(_harness "${KB_PORT_ESP32_KB_CORE_DIR}/tests/harness")
 set(_fakes "${CMAKE_CURRENT_SOURCE_DIR}/fakes/esp-idf")
+# A fuzz build instruments everything below, the port and the fakes included, so the fuzzer gets coverage feedback
+# and ASan and UBSan see the code under test, not only the target file.
+if(KB_PORT_ESP32_BUILD_FUZZERS)
+  add_compile_options(-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
 list(TRANSFORM KB_PORT_ESP32_LOGIC_SOURCES PREPEND "${PROJECT_SOURCE_DIR}/" OUTPUT_VARIABLE _logic)
 list(TRANSFORM KB_PORT_ESP32_BOUNDARY_SOURCES PREPEND "${PROJECT_SOURCE_DIR}/" OUTPUT_VARIABLE _boundary)
 
@@ -105,6 +111,8 @@ if("${CMAKE_CXX_FLAGS}" MATCHES "--coverage")
     target_compile_options(${_t} PRIVATE -fno-profile-arcs -fno-test-coverage)
   endforeach()
 endif()
+
+add_subdirectory(fuzz)
 
 # The source layout (tools/check_layout.py): one source per public header, one boundary file per SDK component;
 # and the checker's own test. Needs python3 with PyYAML (the preflight and the CI images have it).
