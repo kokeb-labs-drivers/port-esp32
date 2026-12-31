@@ -283,6 +283,19 @@
   border-radius: 0.3rem;
 }
 
+/* On a phone the version chip stays small so the site name keeps its room in the header. */
+@media screen and (max-width: 37.4375em) {
+  .md-version__current {
+    padding: 0.05rem 0.3rem;
+    font-size: 0.65rem;
+    margin-left: 0.2rem;
+  }
+  .md-header__title {
+    margin-left: 0.4rem;
+    margin-right: 0.2rem;
+  }
+}
+
 .md-version__list {
   border-radius: 0.5rem;
 }
@@ -467,26 +480,71 @@
   box-shadow: none;
 }
 
-.md-typeset table:not([class]) td code {
-  white-space: nowrap;   /* identifiers stay whole; the table scrolls on a phone instead */
+.md-typeset table:not([class]) :is(th, td) {
+  padding: 0.6em 0.8em;
 }
 
-/* From a tablet up, a table fills the column, so its text cells wrap and the last column (often the most useful
-   one, "Fix", "Description") stays in view. Identifiers in code stay whole; a table whose code alone is wider than
-   the column scrolls sideways, as on a phone. */
+/* An identifier stays whole. Code of several words, such as a call with its arguments, wraps between the words. */
+.md-typeset table:not([class]) :is(th, td) code {
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* From a tablet up, a table fills the column, its columns are no wider than their text needs and long heads wrap, so
+   the last column (often the most useful one, "Fix", "Description") stays in view. Only a table whose longest
+   identifiers together are wider than the column scrolls sideways, as on a phone. */
 @media screen and (min-width: 45em) {
-  .md-typeset table:not([class]) {
-    display: table;
-    width: 100%;
+  .md-typeset table:not([class]) th {
+    min-width: 0;
+    white-space: normal;
   }
 }
 
-.md-typeset__scrollwrap {
-  margin: 1em -0.8rem;
+/* The wrapper is as wide as the text column and carries the frame, so its corners stay round when a table scrolls. */
+.md-typeset .md-typeset__scrollwrap,
+.md-typeset :is(.admonition, details) .md-typeset__scrollwrap {
+  margin: 1em 0;
+  border: 1px solid var(--kb-line);
+  border-radius: var(--kb-radius);
 }
 
-.md-typeset__table {
-  padding: 0 0.8rem;
+.md-typeset .md-typeset__table,
+.md-typeset :is(.admonition, details) .md-typeset__table {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+
+html .md-typeset .md-typeset__table table:not([class]) {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The sign that columns are hidden: the side with more columns fades out. main.html sets the classes. */
+.md-typeset__scrollwrap:is(.kb-more-left, .kb-more-right) {
+  --kb-fade-left: 0rem;
+  --kb-fade-right: 0rem;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--kb-fade-left), #000 calc(100% - var(--kb-fade-right)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--kb-fade-left), #000 calc(100% - var(--kb-fade-right)), transparent);
+}
+
+.md-typeset__scrollwrap.kb-more-left { --kb-fade-left: 2.4rem; }
+.md-typeset__scrollwrap.kb-more-right { --kb-fade-right: 2.4rem; }
+
+@media print {
+  .md-typeset__scrollwrap:is(.kb-more-left, .kb-more-right) {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* A table wider than the column scrolls inside its wrapper; main.html makes that wrapper a focusable region so the
+   keyboard can scroll it. The focus ring shows only for keyboard focus. */
+.md-typeset__scrollwrap[role="region"]:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: -2px;
 }
 
 /* Register / bit-field tables: { .kb-registers } on the paragraph before is not possible in Markdown, so a table

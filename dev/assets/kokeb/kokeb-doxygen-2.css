@@ -1,0 +1,180 @@
+/* Kokeb Labs look, brand 2, for the Doxygen API reference (Doxygen >= 1.9.5 with HTML_COLORSTYLE = AUTO_LIGHT).
+ *
+ * ru-mkdocs-publish.yml passes this file as HTML_EXTRA_STYLESHEET when the repository's Doxyfile sets none, so the
+ * API under api/ matches the site: same fonts, same brand colours, light or dark with the system. Doxygen's own
+ * colour variables are overridden; the layout stays Doxygen's.
+ */
+/* Fonts from the API directory itself: ru-mkdocs-publish.yml copies the woff2 files beside this stylesheet
+   (HTML_EXTRA_FILES). Nothing is loaded from a third party. */
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-display: swap; font-weight: 400; src: url("plex-sans-400.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-display: swap; font-weight: 600; src: url("plex-sans-600.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-display: swap; font-weight: 400; src: url("plex-mono-400.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-display: swap; font-weight: 600; src: url("plex-mono-600.woff2") format("woff2"); }
+
+html {
+  --font-family-normal: "IBM Plex Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-family-monospace: "IBM Plex Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --font-family-title: "IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-family-nav: "IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-family-search: "IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  --page-background-color: #ffffff;
+  --page-foreground-color: #0b0b0c;
+  --page-link-color: #7e5c12;
+  --page-visited-link-color: #5a420d;
+  --title-background-color: #0b0b0c;
+  --title-separator-color: #7e5c12;
+  --nav-background-color: #f7f6f2;
+  --nav-foreground-color: #33332f;
+  --nav-text-normal-color: #0b0b0c;
+  --nav-text-hover-color: #7e5c12;
+  --nav-text-active-color: #7e5c12;
+  --nav-menu-background-color: #ffffff;
+  --header-background-color: #f7f6f2;
+  --header-separator-color: #d6d5d1;
+  --group-header-color: #7e5c12;
+  --memdef-title-background-color: #fbf1d9;
+  --memdef-proto-background-color: #f7f6f2;
+  --memdef-border-color: #b4b3af;
+  --memdef-doc-background-color: #ffffff;
+  --memdef-table-header-background-color: #fbf1d9;
+  --fragment-background-color: #f7f6f2;
+  --fragment-foreground-color: #1b1d20;
+  --fragment-border-color: #d6d5d1;
+  --fragment-keyword: #7e5c12;
+  --fragment-keywordtype: #7a3fc0;
+  --fragment-keywordflow: #7e5c12;
+  --fragment-token: #006749;
+  --fragment-comment: #6a6967;
+  --fragment-link: #1d5fa6;
+  --fragment-preprocessor: #8a4a6b;
+  --code-link-color: #7e5c12;
+  --side-nav-background: #f7f6f2;
+  --side-nav-foreground: #0b0b0c;
+  --toc-background-color: #f7f6f2;
+  --toc-border-color: #d6d5d1;
+  --search-background-color: #ffffff;
+  --search-foreground-color: #4d4c4a;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light-mode) {
+    --page-background-color: #0b0b0c;
+    --page-foreground-color: #f7f6f2;
+    --page-link-color: #f0cb6e;
+    --page-visited-link-color: #d4a13a;
+    --title-background-color: #0b0b0c;
+    --title-separator-color: #33332f;
+    --nav-background-color: #16171a;
+    --nav-foreground-color: #d6d5d1;
+    --nav-text-normal-color: #f7f6f2;
+    --nav-text-hover-color: #e8b84a;
+    --nav-text-active-color: #f0cb6e;
+    --nav-menu-background-color: #0b0b0c;
+    --header-background-color: #16171a;
+    --header-separator-color: #33332f;
+    --group-header-color: #f0cb6e;
+    --memdef-title-background-color: #2a2416;
+    --memdef-proto-background-color: #16171a;
+    --memdef-border-color: #4d4c4a;
+    --memdef-doc-background-color: #0b0b0c;
+    --memdef-table-header-background-color: #2a2416;
+    --fragment-background-color: #16171a;
+    --fragment-foreground-color: #ecebe7;
+    --fragment-border-color: #33332f;
+    --fragment-keyword: #f0cb6e;
+    --fragment-keywordtype: #c49ae6;
+    --fragment-keywordflow: #f0cb6e;
+    --fragment-token: #8dcfad;
+    --fragment-comment: #8d8c89;
+    --fragment-link: #7cb4f0;
+    --fragment-preprocessor: #d99abd;
+    --code-link-color: #f0cb6e;
+    --side-nav-background: #16171a;
+    --side-nav-foreground: #f7f6f2;
+    --toc-background-color: #16171a;
+    --toc-border-color: #33332f;
+    --search-background-color: #16171a;
+    --search-foreground-color: #b4b3af;
+  }
+}
+
+body,
+table,
+div,
+p,
+dl {
+  font-family: var(--font-family-normal);
+}
+
+#titlearea {
+  border-bottom: 0;
+  background: var(--title-background-color);
+  padding: 0.4rem 0.6rem;
+}
+
+#projectname,
+#projectbrief,
+#projectnumber {
+  color: #ffffff !important;
+  font-family: var(--font-family-title);
+}
+
+#projectname {
+  font-weight: 700;
+  font-size: 1.4rem;
+}
+
+#projectbrief {
+  opacity: 0.85;
+}
+
+.title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+h2.groupheader {
+  color: var(--group-header-color);
+  border-bottom: 1px solid var(--header-separator-color);
+  font-weight: 650;
+}
+
+div.fragment,
+pre.fragment {
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.8rem;
+}
+
+.memitem {
+  border-radius: 0.6rem;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.memproto,
+.memdoc {
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+.memname {
+  font-family: var(--font-family-monospace);
+  font-weight: 600;
+}
+
+a:focus-visible {
+  outline: 2px solid #7e5c12;
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  #side-nav {
+    display: none;
+  }
+  #doc-content {
+    margin-left: 0 !important;
+  }
+  div.contents {
+    margin: 0 0.6rem;
+  }
+}

@@ -1,0 +1,167 @@
+/* Kokeb Labs brand 2: black, gold and ivory, IBM Plex. Loaded after kokeb.css and kb-learn.css by a site that sets
+ * `brand: 2` for the kokeb plugin; it only changes colours and fonts, no layout.
+ *
+ * Values: kits/brand 2.0.0 in board-platform (tokens/kokeb.tokens.json). Change them there, then here.
+ * Gold is an accent, never a warning. A warning is black on the yellow field, with the sign and the word.
+ */
+:root {
+  --kb-palette-brand: #0b0b0c;
+  --kb-palette-brand-strong: #7e5c12;  /* gold 700: links on white 6.1:1 */
+  --kb-palette-brand-soft: #fbf1d9;
+  --kb-palette-brand-light: #f0cb6e;   /* gold 300: links on black 12.6:1 */
+  --kb-palette-brand-night: #2a2416;
+  --kb-palette-accent: #7e5c12;
+  --kb-palette-accent-bright: #e8b84a;
+  --kb-palette-ink: #0b0b0c;
+  --kb-palette-ink-light: #f7f6f2;
+  --kb-palette-night: #0b0b0c;
+  --md-text-font: "IBM Plex Sans", "Plex Fallback";
+  --md-code-font: "IBM Plex Mono", "JetBrains Mono Fallback";
+}
+
+@font-face {
+  font-family: "Plex Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Arimo"), local("Helvetica");
+  size-adjust: 100.2%;
+  ascent-override: 102.3%;
+  descent-override: 27.4%;
+  line-gap-override: 0%;
+}
+
+:root,
+[data-md-color-scheme="default"] {
+  --kb-ink-2: #33332f;
+  --kb-muted: #4d4c4a;
+  --kb-surface: #f7f6f2;
+  --kb-surface-2: #ecebe7;
+  --kb-line: #d6d5d1;
+  --kb-line-strong: #b4b3af;
+  --kb-note: #1d5fa6;    --kb-note-bg: #e8f0f9;
+  --kb-tip: #1f7a45;     --kb-tip-bg: #e8f5ed;
+  --kb-warn: #0b0b0c;    --kb-warn-bg: #ffd21e;
+  --kb-danger: #b42318;  --kb-danger-bg: #fdecea;
+  --kb-example: #7a3fc0; --kb-example-bg: #f3ecfb;
+  --kb-quote: #6a6967;   --kb-quote-bg: #f7f6f2;
+}
+
+[data-md-color-primary="custom"],
+[data-md-color-scheme="slate"][data-md-color-primary="custom"] {
+  --md-primary-fg-color: #0b0b0c;
+  --md-primary-fg-color--light: #33332f;
+  --md-primary-fg-color--dark: #0b0b0c;
+}
+
+[data-md-color-accent="custom"] { --md-accent-fg-color--transparent: #7e5c121a; }
+
+[data-md-color-scheme="slate"][data-md-color-accent="custom"] {
+  --md-accent-fg-color: #e8b84a;
+  --md-accent-fg-color--transparent: #e8b84a1f;
+}
+
+[data-md-color-scheme="default"] {
+  --md-default-fg-color--lighter: #4d4c4a66;
+  --md-default-fg-color--lightest: #4d4c4a1a;
+  --md-code-fg-color: #1b1d20;
+  --md-code-hl-color: #e8b84a40;
+  --md-code-hl-color--light: #e8b84a26;
+  --md-typeset-mark-color: #f6dfa6;
+  --md-footer-bg-color: #0b0b0c;
+  --md-footer-bg-color--dark: #0b0b0c;
+  --md-code-hl-keyword-color: #7e5c12;
+  --md-code-hl-function-color: #1c5fd6;
+  --md-code-hl-string-color: #006749;
+  --md-code-hl-number-color: #8a4a6b;
+  --md-code-hl-constant-color: #8a4a6b;
+  --md-code-hl-special-color: #7a3fc0;
+  --md-code-hl-operator-color: #4d4c4a;
+  --md-code-hl-punctuation-color: #4d4c4a;
+  --md-code-hl-comment-color: #6a6967;
+  --md-code-hl-variable-color: #1d5fa6;
+}
+
+[data-md-color-scheme="slate"] {
+  --kb-ink-2: #d6d5d1;
+  --kb-muted: #b4b3af;
+  --kb-surface: #16171a;
+  --kb-surface-2: #232321;
+  --kb-line: #33332f;
+  --kb-line-strong: #4d4c4a;
+  --kb-note: #7cb4f0;    --kb-note-bg: #14253a;
+  --kb-tip: #5bc98a;     --kb-tip-bg: #12291c;
+  --kb-warn: #ffd21e;    --kb-warn-bg: #ffd21e;
+  --kb-danger: #f97066;  --kb-danger-bg: #341a18;
+  --kb-example: #c49ae6; --kb-example-bg: #261a33;
+  --kb-quote: #b4b3af;   --kb-quote-bg: #232321;
+  --md-default-fg-color--lighter: #b4b3af66;
+  --md-default-fg-color--lightest: #b4b3af1f;
+  --md-code-fg-color: #ecebe7;
+  --md-code-hl-color: #e8b84a33;
+  --md-code-hl-color--light: #e8b84a1f;
+  --md-footer-bg-color: #0b0b0c;
+  --md-footer-bg-color--dark: #0b0b0c;
+  --md-code-hl-keyword-color: #f0cb6e;
+  --md-code-hl-function-color: #7cb4f0;
+  --md-code-hl-string-color: #8dcfad;
+  --md-code-hl-number-color: #d99abd;
+  --md-code-hl-constant-color: #d99abd;
+  --md-code-hl-special-color: #c49ae6;
+  --md-code-hl-operator-color: #b4b3af;
+  --md-code-hl-punctuation-color: #b4b3af;
+  --md-code-hl-comment-color: #8d8c89;
+  --md-code-hl-variable-color: #7cb4f0;
+}
+
+.md-typeset { font-feature-settings: normal; }
+
+/* The black band gets a gold line below it, so it also ends clearly on the dark page. */
+.md-header:not(:has(+ .md-tabs)),
+.md-tabs { border-bottom: 1px solid #e8b84a66; }
+.md-footer { border-top: 1px solid #33332f; }
+
+/* Warning: the title is a yellow field with black sign and text in both themes. */
+.md-typeset :is(.warning, .caution, .attention) > :is(.admonition-title, summary) { color: #0b0b0c; }
+.md-typeset :is(.warning, .caution, .attention) > :is(.admonition-title, summary)::before { background-color: #0b0b0c; }
+.md-typeset :is(.warning, .caution, .attention) > summary::after { color: #0b0b0c; }
+/* A question is not a warning. */
+.md-typeset :is(.admonition, details):is(.question, .help, .faq) { border-color: var(--kb-quote); }
+.md-typeset :is(.question, .help, .faq) > :is(.admonition-title, summary) { background: var(--kb-surface-2); }
+.md-typeset :is(.question, .help, .faq) > :is(.admonition-title, summary)::before { background-color: var(--kb-quote); }
+.md-banner--warning,
+.md-banner--warning a { color: #0b0b0c; }
+
+/* One gold button for each view, black text. */
+.md-typeset .md-button--primary,
+[data-md-color-scheme="slate"] .md-typeset .md-button--primary,
+.md-typeset .kb-hero .md-button--primary {
+  color: #0b0b0c;
+  background: #e8b84a;
+  border-color: #e8b84a;
+}
+.md-typeset .md-button:hover,
+.md-typeset .md-button:focus-visible { color: #ffffff; background: #0b0b0c; border-color: #0b0b0c; }
+[data-md-color-scheme="slate"] .md-typeset .md-button:hover,
+[data-md-color-scheme="slate"] .md-typeset .md-button:focus-visible,
+.md-typeset .kb-hero .md-button:hover,
+.md-typeset .kb-hero .md-button:focus-visible { color: #0b0b0c; background: #f0cb6e; border-color: #f0cb6e; }
+
+.md-typeset .kb-badge--teal { color: #0b5f54; background: #e4f4f1; }
+/* Marks a stage such as "concept", which is no warning: gray with an outline, never the yellow field. */
+.md-typeset .kb-badge--amber { color: #33332f; background: #f7f6f2; box-shadow: inset 0 0 0 1px #85847f; }
+.md-typeset .kb-badge--rose { color: #8c0000; background: #fdecea; }
+[data-md-color-scheme="slate"] .md-typeset .kb-badge--teal { color: #a5d9d0; background: #10302b; }
+[data-md-color-scheme="slate"] .md-typeset .kb-badge--amber { color: #d6d5d1; background: #1a1a19; box-shadow: inset 0 0 0 1px #75746f; }
+[data-md-color-scheme="slate"] .md-typeset .kb-badge--rose { color: #fdb8b2; background: #341a18; }
+
+.md-typeset .kb-hero,
+[data-md-color-scheme="slate"] .md-typeset .kb-hero {
+  background: radial-gradient(30rem 16rem at 82% 60%, #3a2f17 0%, #1a1712 45%, #0b0b0c 100%);
+}
+.md-typeset .kb-hero p { color: #ecebe7; }
+.md-typeset .kb-hero .kb-kicker { color: #e8b84a; }
+
+[data-md-color-scheme="slate"] .md-typeset .kb-steps > ol > li::before { color: #0b0b0c; background: #e8b84a; }
+
+@media print {
+  .md-typeset .kb-hero, [data-md-color-scheme="slate"] .md-typeset .kb-hero { background: none; }
+  .md-typeset .kb-hero p, .md-typeset .kb-hero .kb-kicker { color: #000000; }
+}
