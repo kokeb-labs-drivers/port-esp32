@@ -20,17 +20,17 @@ from xml.sax.saxutils import escape
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "assurance" / "bench" / "figures"
 
-# The figure kit's tokens (light, dark).
+# The figure kit's brand 2 tokens (light, dark).
 BASE = {
-    "canvas": ("#FFFFFF", "#0E131A"), "frame": ("#E2E7EE", "#283241"), "card": ("#FFFFFF", "#151C26"),
-    "ink": ("#0E1726", "#E8EDF3"), "muted": ("#566070", "#9AA6B5"), "line": ("#C9D1DB", "#3A4657"),
+    "canvas": ("#FFFFFF", "#0B0B0C"), "frame": ("#D6D5D1", "#33332F"), "card": ("#FFFFFF", "#16171A"),
+    "ink": ("#0B0B0C", "#F7F6F2"), "muted": ("#4D4C4A", "#B4B3AF"), "line": ("#85847F", "#75746F"),
 }
 TONES = {  # strong, text, tint, soft
-    "brand": (("#9A4A17", "#7A360E", "#FBEFE6", "#E9C3A6"), ("#F4B942", "#F8D27A", "#2A2113", "#6B5424")),
-    "blue": (("#2563EB", "#1E429F", "#EAF2FF", "#BCD2F9"), ("#60A5FA", "#BFDBFE", "#13233A", "#2B4C78")),
-    "green": (("#15803D", "#14532D", "#EAF7EF", "#B2E2C2"), ("#4ADE80", "#BBF7D0", "#11281A", "#285A3A")),
-    "amber": (("#C26A05", "#8A3C0B", "#FFF5E3", "#F1CF93"), ("#FBBF24", "#FDE68A", "#2C2310", "#6A5220")),
-    "slate": (("#64748B", "#334155", "#F1F4F8", "#CBD5E1"), ("#94A3B8", "#E2E8F0", "#1B232E", "#3A4656")),
+    "brand": (("#7E5C12", "#5A420D", "#FBF1D9", "#F6DFA6"), ("#E8B84A", "#F0CB6E", "#2A2416", "#5A420D")),
+    "blue": (("#1C5FD6", "#1D4A9E", "#EAF1FD", "#BCD0F5"), ("#7CB4F0", "#C9DFF9", "#14253A", "#2F4F7C")),
+    "green": (("#1F7A45", "#14532D", "#E8F5ED", "#AEDCC0"), ("#5BC98A", "#B5EBCB", "#12291C", "#2A5B3E")),
+    "amber": (("#B4560F", "#7A3606", "#FDF0E6", "#F0C6A3"), ("#F0944D", "#FFC79A", "#301E10", "#6E4424")),
+    "slate": (("#6A6967", "#33332F", "#F2F1EC", "#CFCEC9"), ("#8D8C89", "#D6D5D1", "#232321", "#4D4C4A")),
 }
 
 BOARDS = {
@@ -121,7 +121,7 @@ def figure(board: str, spec: dict, dark: bool) -> str:
             f"GPIO{spec['miso']}, SCLK GPIO{spec['sclk']}, CS GPIO{spec['cs']}"
             + (", three ADC inputs on a resistor divider" if spec["adc"] else "") + ", USB console.")
     head = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {h}" width="{W}" height="{h}" role="img" '
-            f'aria-labelledby="t-{board} d-{board}" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">'
+            f'aria-labelledby="t-{board} d-{board}" font-family="IBM Plex Sans, Segoe UI, Arial, sans-serif">'
             f'<title id="t-{board}">{escape(title)}</title><desc id="d-{board}">{escape(desc)}</desc>'
             f'<rect width="{W}" height="{h}" rx="14" fill="{t("canvas")}" stroke="{t("frame")}"/>')
     return head + "".join(parts) + "</svg>\n"
