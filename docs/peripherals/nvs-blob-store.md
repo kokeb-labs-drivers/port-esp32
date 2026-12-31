@@ -112,7 +112,9 @@ count is 1 for `Write` and for `Erase`.
 ## Power cut: what is relied on, and why there is no second copy
 
 Everything below is read from ESP-IDF v5.5.6 `components/nvs_flash/src` (line numbers are of that release) and is
-what the host model reproduces. It is an argument from the source, not a test result.
+what the host model reproduces. In v5.5.7, the pinned release, one line of that folder differs (`nvs_storage.cpp:757`,
+the comparison of a new value with the stored one), so the steps and the line numbers are the same. It is
+an argument from the source, not a test result.
 
 1. `nvs_set_blob` writes a blob in three flash steps (`Storage::writeItem`, `nvs_storage.cpp:392`, which calls
    `Storage::writeMultiPageBlob`, `:273`, at `:503` under the comment "Write the blob with new version"): the data
@@ -251,7 +253,8 @@ Estimates from the page layout, not measurements; check them against your flash 
   cycles per sector, that is of the order of millions of writes if the record is the only user of the partition,
   far less if Wi-Fi calibration or other keys share it.
 - NVS writes nothing when the new value equals the stored one, so a periodic "save the same settings" costs no
-  wear. Still, write on change, not on a timer.
+  wear. Up to ESP-IDF v5.5.6 this is not so for a record that NVS stored in more than one chunk: it is written again
+  each time (fixed in v5.5.7). Still, write on change, not on a timer.
 - The old version stays in flash until the new index is whole, so a record needs room for two versions.
 - A write stalls the cores' access to flash-resident code while the flash is busy: tens of milliseconds when NVS
   erases a sector, shorter for a plain write (see the flash data sheet). That is why the gate exists; the port adds
