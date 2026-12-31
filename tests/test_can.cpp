@@ -284,3 +284,29 @@ KB_TEST("can: Release waits for a running call and succeeds when it returns") {
   receiver.join();
   KB_CHECK_EQ(fake::TwaiHandlesAlive(), 0);
 }
+
+KB_TEST("can: a standard data frame carries no flags and every byte, in both directions") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  CanFrame f{};
+  f.id = 0x123U;
+  f.dlc = 2U;
+  f.data = {0xA1U, 0xB2U, 0xC3U};
+  KB_CHECK_EQ(can.Send(f, kb::Milliseconds{5U}), Status::Ok);
+  KB_REQUIRE(fake::TwaiSent().size() == 1U);
+  KB_CHECK_EQ(fake::TwaiSent()[0].flags, 0U);
+  KB_CHECK_EQ(fake::TwaiSent()[0].data[0], 0xA1U);
+  KB_CHECK_EQ(fake::TwaiSent()[0].data[1], 0xB2U);
+  KB_CHECK_EQ(fake::TwaiSent()[0].data[2], 0U); // nothing past the length
+  twai_message_t m{};
+  m.identifier = 0x123U;
+  m.data_length_code = 1U;
+  m.data[0] = 0x5AU;
+  m.data[1] = 0x99U;
+  fake::TwaiFeed(m);
+  CanFrame got{};
+  KB_CHECK_EQ(can.Receive(got, kb::Milliseconds{5U}), Status::Ok);
+  KB_CHECK_EQ(got.data[0], 0x5AU);
+  KB_CHECK_EQ(got.data[1], 0U);
+}

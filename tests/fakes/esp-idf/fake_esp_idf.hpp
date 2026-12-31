@@ -147,6 +147,17 @@ void LedcSourceHz(uint64_t hz);
 void AdcRaw(int raw);
 [[nodiscard]] int AdcUnitsAlive();
 [[nodiscard]] int AdcCalisAlive();
+/** @brief The attenuation of the last adc_oneshot_config_channel. */
+[[nodiscard]] adc_atten_t AdcAtten();
+/** @brief The configuration of the last spi_bus_initialize. */
+[[nodiscard]] const spi_bus_config_t& SpiBusConfigSeen();
+/** @brief The pulls of the last gpio_config of the pin, and of gpio_set_pull_mode. */
+[[nodiscard]] bool PullUp(int pin);
+[[nodiscard]] bool PullDown(int pin);
+[[nodiscard]] gpio_pull_mode_t PullMode(int pin);
+/** @brief The TX ring buffer and the interrupt flags of the last uart_driver_install. */
+[[nodiscard]] int UartTxBuffer();
+[[nodiscard]] int UartIntrFlags();
 /** @brief default_vref of the last line-fitting calibration. */
 [[nodiscard]] uint32_t AdcDefaultVref();
 /** @brief ADC continuous: the driver exists / runs; what it was given. */

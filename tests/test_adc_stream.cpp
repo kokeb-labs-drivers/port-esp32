@@ -294,3 +294,127 @@ KB_TEST("adc stream: a stopped trigger is a stall (signed time), restarts are su
   KB_CHECK_EQ(s.Stats().restarts, 1U);
   KB_CHECK_EQ(s.Stats().stalls, 1U);
 }
+
+KB_TEST("adc stream: the pin list ends at the first -1") {
+  for (std::size_t count = 1U; count <= 7U; ++count) {
+    Fresh();
+    esp::AdcStreamConfig c = Config();
+    c.pins = esp::AdcStreamConfig{}.pins;
+    for (std::size_t i = 0U; i < count; ++i) {
+      c.pins[i] = static_cast<int16_t>(i + 1U);
+    }
+    Stream s{c};
+    KB_REQUIRE(s.EnsureReady() == Status::Ok);
+    KB_CHECK_EQ(fake::AdcStreamPattern().size(), count);
+    KB_CHECK_EQ(s.Release(), Status::Ok);
+  }
+}
+
+KB_TEST("adc stream: sample rate and pool limits are inclusive") {
+  const auto status = [](uint32_t hz, uint32_t pool) {
+    Fresh();
+    esp::AdcStreamConfig c = Config();
+    c.sample_hz = hz;
+    c.pool_frames = pool;
+    Stream s{c};
+    return s.EnsureReady();
+  };
+  KB_CHECK_EQ(status(611U, 1U), Status::Ok);
+  KB_CHECK_EQ(status(83333U, esp::kAdcStreamMaxPoolFrames), Status::Ok);
+  KB_CHECK_EQ(status(610U, 1U), Status::InvalidArgument);
+  KB_CHECK_EQ(status(83334U, 1U), Status::InvalidArgument);
+  KB_CHECK_EQ(status(3000U, 0U), Status::InvalidArgument);
+  KB_CHECK_EQ(status(3000U, esp::kAdcStreamMaxPoolFrames + 1U), Status::InvalidArgument);
+}
+
+namespace {
+// Whether the second frame, `gap_us` after the first, is marked Torn (the interrupt was held off
+// for long enough that the SDK may have refilled a buffer before it was copied).
+bool TornAfter(const esp::AdcStreamConfig& c, uint64_t gap_us) {
+  Fresh();
+  Stream s{c};
+  KB_CHECK_EQ(s.EnsureReady(), Status::Ok);
+  KB_CHECK_EQ(s.Start(kb::Instant{1000U}), Status::Ok);
+  Stream::FrameView view{};
+  fake::SetTimeStepUs(0U);
+  fake::SetTimeUs(2000U);
+  static_cast<void>(fake::AdcStreamFrame(Frame(0U)));
+  KB_CHECK_EQ(s.TryTake(view), Status::Ok);
+  s.Give(std::move(view));
+  fake::SetTimeUs(2000U + gap_us);
+  static_cast<void>(fake::AdcStreamFrame(Frame(0U)));
+  Stream::FrameView second{};
+  KB_CHECK_EQ(s.TryTake(second), Status::Ok);
+  const bool torn = second.Torn();
+  s.Give(std::move(second));
+  KB_CHECK_EQ(s.Release(), Status::Ok);
+  return torn;
+}
+} // namespace
+
+KB_TEST("adc stream: a gap of four frame periods of the five SDK buffers marks frames torn") {
+  esp::AdcStreamConfig c = Config();
+  c.supervision.frame_period = kb::Microseconds{10000U};
+  KB_CHECK(!TornAfter(c, 39999U));
+  KB_CHECK(TornAfter(c, 40000U));
+  c.supervision.frame_period = kb::Microseconds{0U}; // from the sample rate: 48 results at 3 kHz
+  KB_CHECK(!TornAfter(c, 63999U));
+  KB_CHECK(TornAfter(c, 64000U));
+}
+
+KB_TEST("adc stream: decode and encode stop at the end of the frame") {
+  Fresh();
+  std::array<uint8_t, 8> bytes{};
+  esp::AdcSample out{};
+  KB_CHECK_EQ(esp::AdcStreamCore::Decode(bytes, 1U, out), Status::Ok);
+  KB_CHECK_EQ(esp::AdcStreamCore::Decode(bytes, 2U, out), Status::OutOfRange);
+  const std::array<esp::AdcSample, 2> two{};
+  const std::array<esp::AdcSample, 3> three{};
+  KB_CHECK_EQ(esp::AdcStreamCore::Encode(two, bytes), Status::Ok);
+  KB_CHECK_EQ(esp::AdcStreamCore::Encode(three, bytes), Status::OutOfRange);
+}
+
+KB_TEST("adc stream: a result keeps its unit, channel and count; channel 10 does not exist") {
+  Fresh();
+  std::array<uint8_t, 4> bytes{};
+  const std::array<esp::AdcSample, 1> in{{{.unit = 1U, .channel = 9U, .raw = 0xFFFU}}};
+  KB_REQUIRE(esp::AdcStreamCore::Encode(in, bytes) == Status::Ok);
+  esp::AdcSample out{};
+  KB_CHECK_EQ(esp::AdcStreamCore::Decode(bytes, 0U, out), Status::Ok);
+  KB_CHECK_EQ(out.unit, 1U);
+  KB_CHECK_EQ(out.channel, 9U);
+  KB_CHECK_EQ(out.raw, 0xFFFU);
+  const std::array<esp::AdcSample, 1> bad{{{.unit = 0U, .channel = 10U, .raw = 0U}}};
+  KB_CHECK_EQ(esp::AdcStreamCore::Encode(bad, bytes), Status::InvalidArgument);
+}
+
+KB_TEST("adc stream: a frame must be whole cache lines where the RAM is cached") {
+  Fresh();
+  fake::CacheAlign(128U); // 192 bytes are one and a half lines
+  Stream s{Config()};
+  KB_CHECK_EQ(s.EnsureReady(), Status::InvalidArgument);
+  fake::CacheAlign(64U);
+  KB_CHECK_EQ(s.EnsureReady(), Status::Ok);
+  fake::CacheAlign(0U);
+}
+
+KB_TEST("adc stream: a released stream is created again; eight pins fill the pattern") {
+  Fresh();
+  esp::AdcStreamConfig c = Config();
+  c.pins = {1, 2, 3, 4, 5, 6, 7, 8};
+  Stream s{c};
+  KB_REQUIRE(s.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(fake::AdcStreamPattern().size(), 8U);
+  KB_CHECK(s.Capabilities().confirmed_abort);
+  KB_CHECK_EQ(s.Release(), Status::Ok);
+  KB_CHECK_EQ(s.EnsureReady(), Status::Ok);
+  KB_CHECK(fake::AdcStreamAlive());
+}
+
+KB_TEST("adc stream: GPIO 0 is part of the list, and is not an ADC pin here") {
+  Fresh();
+  esp::AdcStreamConfig c = Config();
+  c.pins = {1, 0, -1, -1, -1, -1, -1, -1};
+  Stream s{c};
+  KB_CHECK_EQ(s.EnsureReady(), Status::InvalidArgument);
+}

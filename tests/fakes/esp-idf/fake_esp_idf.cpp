@@ -90,6 +90,9 @@ struct Pin {
   int driven{1};
   int forced{-1};
   gpio_mode_t mode{GPIO_MODE_DISABLE};
+  bool config_pull_up{false};
+  bool config_pull_down{false};
+  gpio_pull_mode_t pull_mode{GPIO_FLOATING};
   gpio_int_type_t type{GPIO_INTR_DISABLE};
   bool enabled{false};
   gpio_isr_t isr{nullptr};
@@ -152,6 +155,7 @@ struct State {
   spi_dma_chan_t spi_dma{SPI_DMA_DISABLED};
   bool spi_pending{false};
   int spi_intr_flags{-1};
+  spi_bus_config_t spi_bus_config{};
   uint32_t spi_last_flags{0U};
   bool spi_dma_exhausted{false};
   bool spi_dma_lost{false};
@@ -181,6 +185,8 @@ struct State {
   std::array<fake_queue, 3> queues{};
   std::array<bool, 3> uart_installed{};
   uint32_t uart_queue_len{0U};
+  int uart_tx_buffer{-1};
+  int uart_intr_flags{-1};
   uint32_t uart_events_dropped{0U};
   std::deque<uint8_t> uart_rx;
   std::vector<uint8_t> uart_tx;
@@ -204,6 +210,7 @@ struct State {
   // ADC
   int adc_raw{0};
   uint32_t adc_default_vref{0U};
+  adc_atten_t adc_atten{};
   std::array<adc_oneshot_unit_ctx_t, 2> adc_units{};
   int adc_units_alive{0};
   std::array<adc_cali_scheme_t, 32> calis{};
@@ -618,6 +625,27 @@ uint32_t LedcTimerFrequency(int timer) {
 }
 bool LedcInverted(int channel) {
   return S().ledc_inverted[static_cast<std::size_t>(channel)];
+}
+const spi_bus_config_t& SpiBusConfigSeen() {
+  return S().spi_bus_config;
+}
+bool PullUp(int pin) {
+  return S().pins[static_cast<std::size_t>(pin)].config_pull_up;
+}
+bool PullDown(int pin) {
+  return S().pins[static_cast<std::size_t>(pin)].config_pull_down;
+}
+gpio_pull_mode_t PullMode(int pin) {
+  return S().pins[static_cast<std::size_t>(pin)].pull_mode;
+}
+adc_atten_t AdcAtten() {
+  return S().adc_atten;
+}
+int UartTxBuffer() {
+  return S().uart_tx_buffer;
+}
+int UartIntrFlags() {
+  return S().uart_intr_flags;
 }
 uint32_t AdcDefaultVref() {
   return S().adc_default_vref;
@@ -1089,7 +1117,10 @@ esp_err_t gpio_config(const gpio_config_t* config) {
   FAKE_INJECT("gpio_config");
   for (int pin = 0; pin < fake::kPins; ++pin) {
     if ((config->pin_bit_mask & (uint64_t{1U} << static_cast<unsigned>(pin))) != 0U) {
-      S().pins[static_cast<std::size_t>(pin)].mode = config->mode;
+      auto& p = S().pins[static_cast<std::size_t>(pin)];
+      p.mode = config->mode;
+      p.config_pull_up = config->pull_up_en == GPIO_PULLUP_ENABLE;
+      p.config_pull_down = config->pull_down_en == GPIO_PULLDOWN_ENABLE;
     }
   }
   return ESP_OK;
@@ -1104,8 +1135,9 @@ int gpio_get_level(gpio_num_t pin) {
   static_cast<void>(Injected("gpio_get_level", err));
   return fake::Level(static_cast<int>(pin));
 }
-esp_err_t gpio_set_pull_mode(gpio_num_t, gpio_pull_mode_t) {
+esp_err_t gpio_set_pull_mode(gpio_num_t pin, gpio_pull_mode_t mode) {
   FAKE_INJECT("gpio_set_pull_mode");
+  S().pins[static_cast<std::size_t>(pin)].pull_mode = mode;
   return ESP_OK;
 }
 esp_err_t gpio_reset_pin(gpio_num_t pin) {
@@ -1250,6 +1282,7 @@ esp_err_t spi_bus_initialize(spi_host_device_t host, const spi_bus_config_t* con
     return ESP_ERR_NOT_FOUND; // "no free GDMA channel" (the C6 has three pairs)
   }
   S().spi_intr_flags = config->intr_flags;
+  S().spi_bus_config = *config;
   S().spi_bus[static_cast<std::size_t>(host)] = true;
   S().spi_dma = dma;
   return ESP_OK;
@@ -1473,13 +1506,15 @@ esp_err_t spi_device_get_trans_result(spi_device_handle_t handle, spi_transactio
 
 // --- UART
 // ------------------------------------------------------------------------------------------
-esp_err_t uart_driver_install(uart_port_t port, int, int, int queue_size, QueueHandle_t* queue,
-                              int) {
+esp_err_t uart_driver_install(uart_port_t port, int, int tx_bytes, int queue_size,
+                              QueueHandle_t* queue, int intr_flags) {
   FAKE_INJECT("uart_driver_install");
   if (S().uart_installed[static_cast<std::size_t>(port)]) {
     return ESP_FAIL; // "UART driver already installed", the queue untouched
   }
   S().uart_queue_len = static_cast<uint32_t>(queue_size);
+  S().uart_tx_buffer = tx_bytes;
+  S().uart_intr_flags = intr_flags;
   S().uart_installed[static_cast<std::size_t>(port)] = true;
   *queue = &S().queues[static_cast<std::size_t>(port)];
   return ESP_OK;
@@ -1610,8 +1645,9 @@ esp_err_t adc_oneshot_new_unit(const adc_oneshot_unit_init_cfg_t* config,
   return ESP_OK;
 }
 esp_err_t adc_oneshot_config_channel(adc_oneshot_unit_handle_t, adc_channel_t,
-                                     const adc_oneshot_chan_cfg_t*) {
+                                     const adc_oneshot_chan_cfg_t* config) {
   FAKE_INJECT("adc_oneshot_config_channel");
+  S().adc_atten = config->atten;
   return ESP_OK;
 }
 esp_err_t adc_oneshot_read(adc_oneshot_unit_handle_t, adc_channel_t, int* raw) {

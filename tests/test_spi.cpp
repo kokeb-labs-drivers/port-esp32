@@ -319,7 +319,7 @@ KB_TEST("spi: a transaction that never ends marks the host failed; nothing waits
   const uint64_t before = fake::TimeUs();
   KB_CHECK_EQ(dev.Transfer(tx, std::span<uint8_t>{}), Status::Fault);
   // T + 2 x (W + T): two waits of 1 ms (rounded up) + 20 ms, each rounded up to ticks plus one.
-  KB_CHECK(fake::TimeUs() - before <= 50000U);
+  KB_CHECK_EQ(fake::TimeUs() - before, 44000U); // 21 ms and one tick, twice
   KB_CHECK(bus.IsFailed());
   const uint32_t starts = fake::Calls("spi_device_polling_start");
   KB_CHECK_EQ(other.Transfer(tx, std::span<uint8_t>{}), Status::Fault);
@@ -499,4 +499,207 @@ KB_TEST("spi: a timeout no frame could meet within kMaxTimeout is refused at Ens
   const std::array<uint8_t, 1> tx{1U};
   KB_CHECK_EQ(ok.Transfer(tx, std::span<uint8_t>{}), Status::Ok);
   KB_CHECK_EQ(ok.SetClockHz(1000U), Status::Ok); // 8 ms on the wire still fits at 600 ms
+}
+
+KB_TEST("spi: the limits of the device and bus configuration are accepted") {
+  Fresh();
+  esp::SpiBusConfig b = BusConfig();
+  b.mosi_pin = 0; // one data line is enough, pin 0 included
+  b.miso_pin = -1;
+  {
+    esp::SpiBus bus{b};
+    esp::SpiDeviceConfig d = DevConfig();
+    d.mode = 0U;
+    d.clock_hz = 1000U;
+    d.timeout = kb::Milliseconds{1U};
+    d.cs_setup_cycles = 16U;
+    d.cs_hold_cycles = 16U;
+    d.cs_pin = -1;
+    esp::SpiDevice low{bus, d};
+    KB_CHECK_EQ(low.EnsureReady(), Status::Ok);
+    KB_CHECK_EQ(low.Release(), Status::Ok);
+    d.clock_hz = 80000000U;
+    d.cs_pin = 2;
+    esp::SpiDevice high{bus, d};
+    KB_CHECK_EQ(high.EnsureReady(), Status::Ok);
+    KB_CHECK_EQ(high.SetClockHz(80000000U), Status::Ok);
+    KB_CHECK_EQ(high.SetClockHz(1000U), Status::Ok);
+    KB_CHECK_EQ(high.Release(), Status::Ok);
+    KB_CHECK_EQ(bus.Release(), Status::Ok);
+    KB_CHECK(!bus.IsReady());
+  }
+  b.mosi_pin = -1;
+  b.miso_pin = 0;
+  esp::SpiBus read_only{b};
+  KB_CHECK_EQ(read_only.EnsureReady(), Status::Ok);
+  KB_CHECK_EQ(read_only.Release(), Status::Ok);
+  esp::SpiDeviceConfig d = DevConfig();
+  d.cs_pin = 0;
+  esp::SpiBus bus{BusConfig()};
+  esp::SpiDevice cs0{bus, d};
+  KB_CHECK_EQ(cs0.EnsureReady(), Status::Ok);
+}
+
+KB_TEST("spi: a call may take exactly kMaxTimeout, not one tick more") {
+  // At 1 kHz ticks a call is bounded by 3 x T + 2 x W + 5 ms; T = 663 ms leaves room for W = 3 ms
+  // of wire time: 3000 clock cycles at 1 MHz.
+  Fresh();
+  esp::SpiBusConfig b = BusConfig();
+  b.dma = true;
+  esp::SpiBus bus{b};
+  esp::SpiDeviceConfig d = DevConfig();
+  d.clock_hz = 1000000U;
+  d.timeout = kb::Milliseconds{663U};
+  d.cs_setup_cycles = 4U;
+  d.cs_hold_cycles = 4U;
+  esp::SpiDevice dev{bus, d};
+  KB_REQUIRE(dev.EnsureReady() == Status::Ok);
+  std::vector<uint8_t> fits(374U, 0U); // 2992 + 8 = 3000 cycles
+  KB_CHECK_EQ(dev.Transfer(fits, std::span<uint8_t>{}), Status::Ok);
+  std::vector<uint8_t> over(375U, 0U);
+  KB_CHECK_EQ(dev.Transfer(over, std::span<uint8_t>{}), Status::InvalidArgument);
+  KB_CHECK_EQ(dev.Release(), Status::Ok);
+  d.cs_setup_cycles = 5U; // one cycle more
+  esp::SpiDevice late{bus, d};
+  KB_REQUIRE(late.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(late.Transfer(fits, std::span<uint8_t>{}), Status::InvalidArgument);
+}
+
+KB_TEST("spi: a clock reported above the clock asked does not shorten the wait") {
+  Fresh();
+  esp::SpiBus bus{BusConfig()};
+  esp::SpiDevice dev{bus, DevConfig()};
+  fake::SpiReportKhz(8000);
+  KB_REQUIRE(dev.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(dev.ActualClockHz(), 4000000U);
+}
+
+KB_TEST("spi: a refused removal keeps the slot and the chip select claimed") {
+  Fresh();
+  esp::SpiBus bus{BusConfig()};
+  esp::SpiDevice dev{bus, DevConfig()};
+  esp::SpiDevice twin{bus, DevConfig()};
+  KB_REQUIRE(dev.EnsureReady() == Status::Ok);
+  fake::Fail("spi_bus_remove_device", ESP_ERR_INVALID_STATE);
+  KB_CHECK_EQ(dev.Release(), Status::NotReady);
+  KB_CHECK_EQ(twin.EnsureReady(), Status::Busy);
+  KB_CHECK_EQ(dev.Release(), Status::Ok);
+  KB_CHECK_EQ(twin.EnsureReady(), Status::Ok);
+  KB_CHECK_EQ(dev.EnsureReady(), Status::Busy); // released: the claim is not remembered
+}
+
+KB_TEST("spi: without DMA the cache line rule does not apply") {
+  Fresh();
+  fake::CacheAlign(64U);
+  esp::SpiBus bus{BusConfig()};
+  esp::SpiDevice dev{bus, DevConfig()};
+  KB_REQUIRE(dev.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(bus.Capabilities().align_bytes, 1U);
+  const std::array<uint8_t, 5> tx{};
+  std::array<uint8_t, 5> rx{};
+  KB_CHECK_EQ(dev.Transfer(tx, rx), Status::Ok);
+  fake::CacheAlign(0U);
+}
+
+KB_TEST("spi dma transfer: a late frame still delivers; a frame never started delivers zeros") {
+  Fresh();
+  esp::SpiBusConfig b = BusConfig();
+  b.dma = true;
+  b.dma_buffer_bytes = 4U; // the smallest staging
+  esp::SpiBus bus{b};
+  esp::SpiDevice dev{bus, DevConfig()};
+  KB_REQUIRE(dev.EnsureReady() == Status::Ok);
+  const std::array<uint8_t, 4> reply{1U, 2U, 3U, 4U};
+  fake::SpiReply(reply);
+  const std::array<uint8_t, 4> tx{9U, 9U, 9U, 9U};
+  std::array<uint8_t, 4> rx{};
+  fake::SpiSlow(3000U); // past one wait, within the second
+  KB_CHECK_EQ(dev.Transfer(tx, rx), Status::Timeout);
+  KB_CHECK(rx == reply);
+  fake::SpiSlow(1U);
+  fake::Fail("spi_device_polling_start", ESP_FAIL);
+  KB_CHECK_EQ(dev.Transfer(tx, rx), Status::Fault);
+  KB_CHECK(rx == (std::array<uint8_t, 4>{})); // not the previous frame left in the staging
+  KB_CHECK_EQ(dev.Release(), Status::Ok);
+  KB_CHECK_EQ(bus.Release(), Status::Ok);
+  b.dma_buffer_bytes = 4092U; // the largest
+  esp::SpiBus large{b};
+  KB_CHECK_EQ(large.EnsureReady(), Status::Ok);
+}
+
+KB_TEST("spi: the unused quad lines stay unused; the frame limit follows the DMA") {
+  Fresh();
+  {
+    esp::SpiBus bus{BusConfig()};
+    KB_REQUIRE(bus.EnsureReady() == Status::Ok);
+    KB_CHECK_EQ(fake::SpiBusConfigSeen().quadwp_io_num, -1); // 0 would take GPIO 0
+    KB_CHECK_EQ(fake::SpiBusConfigSeen().quadhd_io_num, -1);
+    KB_CHECK_EQ(fake::SpiBusConfigSeen().max_transfer_sz, 0);
+    KB_CHECK_EQ(bus.Release(), Status::Ok);
+  }
+  esp::SpiBusConfig b = BusConfig();
+  b.dma = true;
+  esp::SpiBus bus{b};
+  KB_REQUIRE(bus.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(fake::SpiBusConfigSeen().max_transfer_sz, 4092);
+}
+
+KB_TEST("spi: with a fallback allowed and a channel free the bus uses DMA; without one, the FIFO") {
+  Fresh();
+  esp::SpiBusConfig b = BusConfig();
+  b.dma = true;
+  b.dma_fallback = true;
+  {
+    esp::SpiBus bus{b};
+    KB_REQUIRE(bus.EnsureReady() == Status::Ok);
+    KB_CHECK(bus.Capabilities().mode == kb::dma::TransferMode::Dma);
+    KB_CHECK_EQ(fake::Calls("spi_bus_initialize"), 1U);
+    KB_CHECK_EQ(bus.Release(), Status::Ok);
+  }
+  fake::SpiDmaExhausted(true);
+  esp::SpiBus bus{b};
+  KB_CHECK_EQ(bus.EnsureReady(), Status::Ok);
+  KB_CHECK(fake::SpiDma() == SPI_DMA_DISABLED);
+  KB_CHECK(bus.Capabilities().mode == kb::dma::TransferMode::Polled);
+}
+
+KB_TEST("spi: the shortest and the longest static staging are accepted and used in full") {
+  static esp::SpiStaging<4U> smallest{};
+  static esp::SpiStaging<4092U> largest{};
+  for (const esp::SpiStagingRef ref : {smallest.Ref(), largest.Ref()}) {
+    Fresh();
+    fake::DmaCapableRange(ref.base, ref.base + (2U * ref.half) - 1U); // both halves, no more
+    esp::SpiBusConfig b = BusConfig();
+    b.dma = true;
+    b.staging = ref;
+    esp::SpiBus bus{b};
+    KB_CHECK_EQ(bus.EnsureReady(), Status::Ok);
+    KB_CHECK_EQ(bus.MaxFrameBytes(), ref.frame);
+    KB_CHECK_EQ(bus.Release(), Status::Ok);
+  }
+}
+
+KB_TEST("spi: eight devices, the ninth is Busy") {
+  Fresh();
+  esp::SpiBus bus{BusConfig()};
+  esp::SpiDeviceConfig d = DevConfig();
+  d.cs_pin = -1;
+  std::array<esp::SpiDevice, 8> devices{
+      {{bus, d}, {bus, d}, {bus, d}, {bus, d}, {bus, d}, {bus, d}, {bus, d}, {bus, d}}};
+  // Fill the slots: a test that left a transaction in flight may still hold one.
+  for (esp::SpiDevice& dev : devices) {
+    static_cast<void>(dev.EnsureReady());
+  }
+  esp::SpiDevice ninth{bus, d};
+  KB_CHECK_EQ(ninth.EnsureReady(), Status::Busy);
+  KB_CHECK(FailedWith(ninth.LastError(), Status::Busy, ESP_ERR_NO_MEM));
+}
+
+KB_TEST("spi: the timeout check counts the wire time of at least one byte") {
+  Fresh();
+  esp::SpiBus bus{BusConfig()};
+  esp::SpiDeviceConfig d = DevConfig();
+  d.timeout = kb::Milliseconds{665U}; // 3 x T + 5 = 2000: no room left for any wire time
+  esp::SpiDevice dev{bus, d};
+  KB_CHECK_EQ(dev.EnsureReady(), Status::InvalidArgument);
 }

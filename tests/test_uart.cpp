@@ -376,3 +376,102 @@ KB_TEST("uart: a second object on the port is refused and leaves the first one's
   KB_CHECK(FailedWith(first.Read(rx, kb::Milliseconds{1U}), Status::Overflow,
                       static_cast<int>(esp::uart_flags::kEventsLost)));
 }
+
+KB_TEST("uart: the limits of the frame, the baud rate and the write timeout are accepted") {
+  Fresh();
+  const auto accepted = [](esp::UartConfig c) {
+    esp::Uart u{c};
+    return u.EnsureReady() == Status::Ok;
+  };
+  esp::UartConfig c = Config();
+  c.data_bits = 5U;
+  KB_CHECK(accepted(c));
+  c = Config();
+  c.data_bits = 8U;
+  c.baud = 5000000U;
+  KB_CHECK(accepted(c));
+  c.baud = 1U;
+  c.write_timeout = kb::Milliseconds{1U};
+  KB_CHECK(accepted(c));
+  esp::Uart u{Config()};
+  KB_REQUIRE(u.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(u.SetBaud(5000000U), Status::Ok);
+  KB_CHECK_EQ(u.SetBaud(5000001U), Status::InvalidArgument);
+  KB_CHECK_EQ(u.Release(), Status::Ok);
+  const std::array<uint8_t, 1> tx{1U};
+  KB_CHECK_EQ(u.Write(tx), Status::NotReady);
+}
+
+namespace {
+// Fake time a 16-byte Write takes with an 8-byte FIFO: one refill wait of eight characters.
+uint64_t RefillUs(esp::UartConfig c) {
+  Fresh();
+  esp::Uart u{c};
+  KB_CHECK_EQ(u.EnsureReady(), Status::Ok);
+  fake::UartFifoSpace(8U);
+  fake::SetTimeStepUs(0U);
+  const std::array<uint8_t, 16> tx{};
+  const uint64_t before = fake::TimeUs();
+  KB_CHECK_EQ(u.Write(tx), Status::Ok);
+  return fake::TimeUs() - before;
+}
+} // namespace
+
+KB_TEST("uart: the refill wait is eight character times of the configured frame, rounded up") {
+  esp::UartConfig c = Config();
+  c.baud = 100000U; // 10 us a bit: 8N1 is 10 bits, 100 us exactly
+  KB_CHECK_EQ(RefillUs(c), 800U);
+  KB_CHECK_EQ(fake::Calls("vTaskDelay"), 0U);
+  c.parity = esp::UartParity::Even;
+  c.stop_bits = esp::UartStopBits::Two; // 12 bits
+  KB_CHECK_EQ(RefillUs(c), 960U);
+  c = Config();
+  c.baud = 115200U; // 86.8 us a character, rounded up to 87
+  KB_CHECK_EQ(RefillUs(c), 696U);
+  c.baud = 80000U; // 125 us a character: 1000 us is one tick, so Write sleeps
+  KB_CHECK_EQ(RefillUs(c), 1000U);
+  KB_CHECK_EQ(fake::Calls("vTaskDelay"), 1U);
+  KB_CHECK_EQ(fake::Calls("esp_rom_delay_us"), 0U);
+}
+
+KB_TEST("uart: Read asks the SDK for no more than fits and no more than it has") {
+  Fresh();
+  esp::Uart u{Config()};
+  KB_REQUIRE(u.EnsureReady() == Status::Ok);
+  const std::array<uint8_t, 6> in{1U, 2U, 3U, 4U, 5U, 6U};
+  fake::UartFeed(in);
+  std::array<uint8_t, 4> rx{};
+  KB_CHECK(u.Read(rx, kb::Milliseconds{1U}).ValueOr(0U) == 4U);
+  KB_CHECK_EQ(rx[3], 4U);
+  std::array<uint8_t, 1> one{};
+  const uint32_t asked = fake::Calls("uart_get_buffered_data_len");
+  KB_CHECK(u.Read(one, kb::Milliseconds{1U}).ValueOr(0U) == 1U);
+  KB_CHECK_EQ(fake::Calls("uart_get_buffered_data_len"), asked); // one byte: nothing more to ask
+  KB_CHECK(u.Read(one, kb::Milliseconds{1U}).ValueOr(0U) == 1U);
+  fake::UartFeed(std::span<const uint8_t>{in}.first(1));
+  const uint32_t reads = fake::Calls("uart_read_bytes");
+  KB_CHECK(u.Read(rx, kb::Milliseconds{1U}).ValueOr(0U) == 1U);
+  KB_CHECK_EQ(fake::Calls("uart_read_bytes") - reads, 1U); // nothing buffered: no second read
+}
+
+KB_TEST("uart: no TX ring buffer and no IRAM interrupt; a CTS pin 0 turns flow control on") {
+  Fresh();
+  esp::UartConfig c = Config();
+  c.cts_pin = 0;
+  esp::Uart u{c};
+  KB_REQUIRE(u.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(fake::UartTxBuffer(), 0); // Write() bounds its own wait; a ring would hide it
+  KB_CHECK_EQ(fake::UartIntrFlags(), 0);
+  KB_CHECK(fake::UartLastConfig().flow_ctrl == UART_HW_FLOWCTRL_CTS);
+}
+
+KB_TEST("uart: two bytes waiting are both delivered") {
+  Fresh();
+  esp::Uart u{Config()};
+  KB_REQUIRE(u.EnsureReady() == Status::Ok);
+  const std::array<uint8_t, 2> in{7U, 8U};
+  fake::UartFeed(in);
+  std::array<uint8_t, 4> rx{};
+  KB_CHECK(u.Read(rx, kb::Milliseconds{1U}).ValueOr(0U) == 2U);
+  KB_CHECK_EQ(rx[1], 8U);
+}

@@ -169,3 +169,93 @@ KB_TEST("pwm: an idle-high channel is inverted from the start; the duty keeps it
   KB_REQUIRE(plain.EnsureReady() == Status::Ok);
   KB_CHECK(!fake::LedcInverted(6));
 }
+
+KB_TEST("pwm: the frequency limit is the one-bit period of the fastest LEDC clock") {
+  Fresh();
+  esp::PwmChannel pwm{Pwm()};
+  KB_CHECK_EQ(pwm.ResolutionBits(), 0U); // not ready
+  KB_CHECK_EQ(pwm.SetFrequencyHz(40000001U), Status::InvalidArgument);
+  KB_CHECK(FailedWith(pwm.LastError(), Status::InvalidArgument, ESP_ERR_INVALID_ARG));
+  KB_REQUIRE(pwm.EnsureReady() == Status::Ok);
+  fake::LedcSourceHz(80000000U);
+  KB_CHECK_EQ(pwm.SetFrequencyHz(40000000U), Status::Ok); // exactly 80 MHz / 2
+  KB_CHECK_EQ(pwm.ResolutionBits(), 1U);
+  const uint32_t configs = fake::Calls("ledc_timer_config");
+  KB_CHECK_EQ(pwm.SetFrequencyHz(40000001U), Status::InvalidArgument);
+  KB_CHECK_EQ(fake::Calls("ledc_timer_config"), configs); // refused before the SDK
+  KB_CHECK_EQ(pwm.SetFrequencyHz(5000U), Status::Ok);     // 5 kHz: 13 bits fit 80 MHz, 14 do not
+  KB_CHECK_EQ(pwm.ResolutionBits(), 13U);
+  esp::PwmConfig c = Pwm();
+  c.channel = 2U;
+  c.pin = 3;
+  c.frequency_hz = 40000001U;
+  esp::PwmChannel fast{c};
+  KB_CHECK_EQ(fast.EnsureReady(), Status::InvalidArgument);
+}
+
+KB_TEST("pwm: one user keeps its timer's frequency against a joiner; Release frees the timer") {
+  Fresh();
+  esp::PwmChannel first{Pwm()};
+  KB_REQUIRE(first.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(fake::Calls("ledc_set_duty"), 0U); // disabled: nothing applied
+  esp::PwmConfig c = Pwm();
+  c.channel = 2U;
+  c.pin = 3;
+  c.frequency_hz = 2000U;
+  esp::PwmChannel second{c};
+  KB_CHECK_EQ(second.EnsureReady(), Status::Busy);
+  KB_REQUIRE(first.Enable(true) == Status::Ok);
+  KB_REQUIRE(first.Release() == Status::Ok);
+  KB_CHECK_EQ(first.SetDuty(Duty{100U}), Status::NotReady);
+  KB_CHECK_EQ(second.EnsureReady(), Status::Ok); // the timer is free: 2 kHz now
+  KB_CHECK_EQ(fake::LedcTimerFrequency(0), 2000U);
+  KB_REQUIRE(second.Release() == Status::Ok);
+  const uint32_t applied = fake::Calls("ledc_set_duty");
+  KB_REQUIRE(first.EnsureReady() == Status::Ok); // comes back disabled
+  KB_CHECK_EQ(fake::Calls("ledc_set_duty"), applied);
+}
+
+KB_TEST("pwm: a timer held by another channel is Busy after ten tries 1 ms apart") {
+  Fresh();
+  static esp::PwmChannel* other = nullptr;
+  esp::PwmChannel first{Pwm()};
+  esp::PwmConfig c = Pwm();
+  c.channel = 2U;
+  c.pin = 3;
+  esp::PwmChannel second{c};
+  KB_REQUIRE(first.EnsureReady() == Status::Ok);
+  KB_REQUIRE(second.EnsureReady() == Status::Ok);
+  KB_REQUIRE(first.Enable(true) == Status::Ok);
+  other = &second;
+  fake::Hook(
+      "ledc_set_duty",
+      [](void*) {
+        const uint32_t delays = fake::Calls("vTaskDelay");
+        const uint64_t before = fake::TimeUs();
+        KB_CHECK_EQ(other->SetDuty(Duty{100U}), Status::Busy);
+        KB_CHECK_EQ(fake::Calls("vTaskDelay") - delays, 10U);
+        KB_CHECK_EQ(fake::TimeUs() - before, 10000U);
+        KB_CHECK_EQ(other->Enable(true), Status::Busy);
+        KB_CHECK_EQ(other->Release(), Status::Busy);
+      },
+      nullptr);
+  KB_CHECK_EQ(first.SetDuty(Duty{5000U}), Status::Ok);
+  KB_CHECK_EQ(other->SetDuty(Duty{100U}), Status::Ok); // free again
+}
+
+KB_TEST("pwm: a new frequency is kept over Release; a disabled channel applies no duty") {
+  Fresh();
+  esp::PwmConfig c = Pwm();
+  c.frequency_hz = 1U; // the lowest there is
+  esp::PwmChannel pwm{c};
+  KB_REQUIRE(pwm.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(pwm.SetFrequencyHz(2000U), Status::Ok);
+  KB_REQUIRE(pwm.Enable(true) == Status::Ok);
+  KB_REQUIRE(pwm.Enable(false) == Status::Ok);
+  const uint32_t applied = fake::Calls("ledc_set_duty");
+  KB_CHECK_EQ(pwm.SetDuty(Duty{5000U}), Status::Ok);
+  KB_CHECK_EQ(fake::Calls("ledc_set_duty"), applied);
+  KB_REQUIRE(pwm.Release() == Status::Ok);
+  KB_REQUIRE(pwm.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(fake::LedcTimerFrequency(0), 2000U);
+}

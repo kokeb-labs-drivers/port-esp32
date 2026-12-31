@@ -494,3 +494,85 @@ KB_TEST("i2c: without the clock of the controller every slow-enough failure is a
   KB_CHECK_EQ(bus.Write(kDev, tx), Status::BusError); // no lower bound: never a NACK
   KB_CHECK(bus.LastFailure() == I2cFailure::Bus);
 }
+
+namespace {
+// The failure of a write (or write-read) that the SDK fails after `us` of fake time.
+I2cFailure FailureAfter(esp::I2cController& bus, uint64_t us, std::span<uint8_t> rx = {}) {
+  const std::array<uint8_t, 1> tx{0x00U};
+  fake::SetTimeStepUs(0U);
+  fake::I2cStretchUs(us);
+  const Status s = rx.empty() ? bus.Write(kDev, tx) : bus.WriteRead(kDev, tx, rx);
+  KB_CHECK(s != Status::Ok);
+  return bus.LastFailure();
+}
+} // namespace
+
+KB_TEST("i2c: the limits of the address and of the configuration are accepted") {
+  Fresh();
+  fake::I2cPresent(0x08U, true);
+  fake::I2cPresent(0x77U, true);
+  esp::I2cConfig c = Config();
+  c.clock_hz = 1000000U;
+  c.timeout = kb::Milliseconds{1U};
+  c.stretch_limit_us = 2000000U; // kMaxTimeout
+  {
+    esp::I2cController bus{c};
+    KB_REQUIRE(bus.EnsureReady() == Status::Ok);
+    const std::array<uint8_t, 1> tx{1U};
+    std::array<uint8_t, 1> rx{};
+    KB_CHECK_EQ(bus.Write(0x08U, tx), Status::Ok);
+    KB_CHECK_EQ(bus.Write(0x77U, tx), Status::Ok);
+    KB_CHECK_EQ(bus.WriteRead(0x77U, tx, rx, kb::Milliseconds{1U}), Status::Ok);
+    KB_CHECK_EQ(bus.Read(0x77U, rx, kb::Milliseconds{1U}), Status::Ok);
+    KB_CHECK_EQ(bus.AllowNackProbe(0x08U, true), Status::Ok);
+  }
+  c.clock_hz = 1U;
+  esp::I2cController slow{c};
+  KB_CHECK_EQ(slow.EnsureReady(), Status::Ok);
+  KB_CHECK_EQ(slow.Release(), Status::Ok);
+  c.stretch_limit_us = 2000001U;
+  esp::I2cController over{c};
+  KB_CHECK_EQ(over.EnsureReady(), Status::InvalidArgument);
+}
+
+KB_TEST("i2c: a failure is a NACK, ambiguous or a timeout by the exact wire time") {
+  Fresh();
+  esp::I2cConfig c = Config();
+  c.clock_hz = 100000U;
+  c.stretch_limit_us = 100U;
+  esp::I2cController bus{c};
+  KB_REQUIRE(bus.EnsureReady() == Status::Ok);
+  KB_CHECK(FailureAfter(bus, 99U) == I2cFailure::DataNack); // before any timeout can end
+  KB_CHECK(FailureAfter(bus, 100U) == I2cFailure::Bus);
+  // Address and one byte: 2 x 9 + 4 = 22 bits, 220 us, plus the 1000 us of slack.
+  KB_CHECK(FailureAfter(bus, 1220U) == I2cFailure::Bus);
+  KB_CHECK(FailureAfter(bus, 1221U) == I2cFailure::Timeout);
+  // Two addresses, one byte out, two in: 5 x 9 + 8 = 53 bits, 530 us.
+  std::array<uint8_t, 2> rx{};
+  KB_CHECK(FailureAfter(bus, 1530U, rx) == I2cFailure::Bus);
+  KB_CHECK(FailureAfter(bus, 1531U, rx) == I2cFailure::Timeout);
+}
+
+KB_TEST("i2c: a transfer timeout shorter than the SCL limit is the earliest timeout") {
+  Fresh();
+  esp::I2cConfig c = Config();
+  c.clock_hz = 100000U;
+  c.timeout = kb::Milliseconds{1U}; // below the default SCL limit of 2000 us
+  esp::I2cController bus{c};
+  KB_REQUIRE(bus.EnsureReady() == Status::Ok);
+  KB_CHECK(FailureAfter(bus, 999U) == I2cFailure::DataNack);
+  KB_CHECK(FailureAfter(bus, 1000U) == I2cFailure::Bus);
+}
+
+KB_TEST("i2c: only an empty write is a probe: other codes are bus errors") {
+  Fresh();
+  fake::I2cPresent(kDev, true);
+  esp::I2cController bus{Config()};
+  KB_REQUIRE(bus.EnsureReady() == Status::Ok);
+  const std::array<uint8_t, 1> tx{1U};
+  std::array<uint8_t, 1> rx{};
+  fake::Fail("i2c_master_transmit", ESP_ERR_NOT_FOUND);
+  KB_CHECK_EQ(bus.Write(kDev, tx), Status::BusError);
+  fake::Fail("i2c_master_receive", ESP_ERR_NOT_FOUND);
+  KB_CHECK_EQ(bus.Read(kDev, rx), Status::BusError);
+}
