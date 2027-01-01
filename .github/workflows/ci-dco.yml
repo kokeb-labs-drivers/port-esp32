@@ -12,7 +12,7 @@ permissions:
 jobs:
   dco:
     name: Sign-off
-    uses: kokeb-labs/ci-tools/.github/workflows/dco.yml@6e1a2c05bdfca17691e7f8ae9861b75cada52d9e # v1.33.0
+    uses: kokeb-labs/ci-tools/.github/workflows/dco.yml@474248d9c06f3105bd89f2e6051cbda168b007aa # v1.38.0
     permissions:
       contents: read
       pull-requests: read
