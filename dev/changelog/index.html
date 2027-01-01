@@ -1151,6 +1151,13 @@
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
+<p>Host tests at the limits and on the error paths, found through the mutation report: the inclusive limits of every
+  configuration, the SPI call bound at exactly kMaxTimeout, the I2C NACK, ambiguous and timeout bands to the
+  microsecond, the UART refill wait, the PWM one-bit frequency limit, the ADC stream lap threshold, the claim tables
+  and caller records; the ESP-IDF fake now records the pulls, the SPI bus configuration, the ADC attenuation and the
+  UART driver's buffer and interrupt flags. No port code changed.</p>
+</li>
+<li>
 <p>CI quality gates: an SPDX SBOM with the vendored kb-core; mutation testing (report only); libFuzzer targets for the
   ADC result decoding and both CAN receive paths (<code>tests/fuzz</code>, replayed by CTest); MC/DC gated at 90 %;
   ThreadSanitizer on the host tests (<code>tools/tsan.sh</code>); a reproducible-build check of the ESP32-C6 binaries and size,
