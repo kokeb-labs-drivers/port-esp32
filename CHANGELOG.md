@@ -5,6 +5,13 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ## [Unreleased]
 
+### Changed
+
+- **The pinned ESP-IDF is v5.5.7** (was v5.5.6): the CI containers of the ESP32 builds and of the target checks, by
+  digest. It has Mbed TLS 3.6.8, which fixes 19 security advisories of 3.6.7, and the compiler GCC 14.4.0 (was
+  14.2.0). The SDK sources that this port relies on were compared: no code of the port changes. One thing in
+  docs/peripherals/nvs-blob-store.md does: NVS skips an equal write for records of more than one chunk only since v5.5.7.
+
 ### Added
 
 - Host tests at the limits and on the error paths, found through the mutation report: the inclusive limits of every
