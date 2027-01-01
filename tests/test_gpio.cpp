@@ -197,3 +197,54 @@ KB_TEST("gpio: interrupt SDK failures are reported") {
   KB_CHECK_EQ(pin.Release(), Status::Ok);
   KB_CHECK(fake::Mode(16) == GPIO_MODE_INPUT); // stays an input, no reset
 }
+
+KB_TEST("gpio: each pull reaches the pin; pin 0 is a pin like any other") {
+  Fresh();
+  const auto check = [](esp::Pull pull, bool up, bool down, gpio_pull_mode_t mode) {
+    esp::InputConfig in{};
+    in.pin = 0;
+    in.pull = pull;
+    esp::InputPin input{in};
+    KB_CHECK_EQ(input.EnsureReady(), Status::Ok);
+    KB_CHECK_EQ(fake::PullUp(0), up);
+    KB_CHECK_EQ(fake::PullDown(0), down);
+    KB_CHECK(fake::PullMode(0) == mode);
+    KB_CHECK_EQ(input.Release(), Status::Ok);
+    esp::OutputConfig out{};
+    out.pin = 0;
+    out.pull = pull;
+    esp::OutputPin output{out};
+    KB_CHECK_EQ(output.EnsureReady(), Status::Ok);
+    KB_CHECK_EQ(fake::PullUp(0), up);
+    KB_CHECK_EQ(fake::PullDown(0), down);
+  };
+  check(esp::Pull::Up, true, false, GPIO_PULLUP_ONLY);
+  check(esp::Pull::Down, false, true, GPIO_PULLDOWN_ONLY);
+  check(esp::Pull::None, false, false, GPIO_FLOATING);
+}
+
+KB_TEST("gpio: a released pin is NotReady; a refused interrupt disable is tried again") {
+  Fresh();
+  esp::OutputConfig out{};
+  out.pin = 4;
+  esp::OutputPin output{out};
+  KB_REQUIRE(output.EnsureReady() == Status::Ok);
+  KB_REQUIRE(output.Release() == Status::Ok);
+  KB_CHECK_EQ(output.Set(Level::High), Status::NotReady);
+  esp::InputConfig in{};
+  in.pin = 5;
+  esp::InputPin input{in};
+  KB_REQUIRE(input.EnsureReady() == Status::Ok);
+  int count = 0;
+  KB_REQUIRE(input.EnableInterrupt(Edge::Rising, Count, &count) == Status::Ok);
+  fake::Fail("gpio_intr_disable", ESP_ERR_INVALID_STATE);
+  KB_CHECK(input.DisableInterrupt() != Status::Ok);
+  const uint32_t tries = fake::Calls("gpio_intr_disable");
+  KB_CHECK_EQ(input.DisableInterrupt(), Status::Ok);
+  KB_CHECK_EQ(fake::Calls("gpio_intr_disable"), tries + 1U);
+  KB_CHECK_EQ(input.DisableInterrupt(), Status::Ok);
+  KB_CHECK_EQ(fake::Calls("gpio_intr_disable"), tries + 1U); // already off
+  KB_REQUIRE(input.Release() == Status::Ok);
+  Level level = Level::Low;
+  KB_CHECK_EQ(input.Get(level), Status::NotReady);
+}

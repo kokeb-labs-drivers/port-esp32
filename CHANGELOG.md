@@ -7,6 +7,12 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Added
 
+- Host tests at the limits and on the error paths, found through the mutation report: the inclusive limits of every
+  configuration, the SPI call bound at exactly kMaxTimeout, the I2C NACK, ambiguous and timeout bands to the
+  microsecond, the UART refill wait, the PWM one-bit frequency limit, the ADC stream lap threshold, the claim tables
+  and caller records; the ESP-IDF fake now records the pulls, the SPI bus configuration, the ADC attenuation and the
+  UART driver's buffer and interrupt flags. No port code changed.
+
 - CI quality gates: an SPDX SBOM with the vendored kb-core; mutation testing (report only); libFuzzer targets for the
   ADC result decoding and both CAN receive paths (`tests/fuzz`, replayed by CTest); MC/DC gated at 90 %;
   ThreadSanitizer on the host tests (`tools/tsan.sh`); a reproducible-build check of the ESP32-C6 binaries and size,

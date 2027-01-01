@@ -130,3 +130,19 @@ KB_TEST("adc: Release closes the unit under its lock; the pin is claimed") {
   KB_CHECK_EQ(fake::AdcUnitsAlive(), 0);
   KB_CHECK_EQ(same.EnsureReady(), Status::Ok);
 }
+
+KB_TEST("adc: each attenuation reaches the driver") {
+  Fresh();
+  const auto atten = [](esp::AdcAttenuation a) {
+    esp::AdcConfig c{};
+    c.pin = 3;
+    c.attenuation = a;
+    esp::AdcChannel ch{c};
+    KB_CHECK_EQ(ch.EnsureReady(), Status::Ok);
+    return fake::AdcAtten();
+  };
+  KB_CHECK(atten(esp::AdcAttenuation::Db0) == ADC_ATTEN_DB_0);
+  KB_CHECK(atten(esp::AdcAttenuation::Db2p5) == ADC_ATTEN_DB_2_5);
+  KB_CHECK(atten(esp::AdcAttenuation::Db6) == ADC_ATTEN_DB_6);
+  KB_CHECK(atten(esp::AdcAttenuation::Db12) == ADC_ATTEN_DB_12);
+}

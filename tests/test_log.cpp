@@ -23,7 +23,7 @@ KB_TEST("log: each level reaches esp_log_write under the tag, cut at the limit")
   const std::string long_line(400U, 'x');
   log.Write(kb::iface::LogLevel::Info, long_line);
   const std::size_t shown = fake::LastLog().size() - fake::LastLog().find("kb: ") - 5U;
-  KB_CHECK_EQ(shown, esp::kLogMaxLine);
+  KB_CHECK_EQ(shown, 160U); // kLogMaxLine
 }
 
 KB_TEST("log: a null tag is written as kb, never passed to esp_log_write") {

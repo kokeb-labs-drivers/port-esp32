@@ -776,3 +776,42 @@ KB_TEST("nvs blob store: the kb-core BlobStore scenario gives the same answers a
   KB_CHECK_EQ(ref.Write(2U, Record<8>(9U), kb::iface::WriteGateRef{gate}), Status::Ok);
   KB_CHECK_EQ(ref.Capacity(2U), static_cast<std::size_t>(16U));
 }
+
+KB_TEST("nvs blob store: the limits of the names and of a record's capacity") {
+  static std::array<uint8_t, 4001> scratch{};
+  const auto valid = [](const char* name, uint16_t capacity) {
+    const std::array<esp::NvsBlobEntry, 1> entries{{{1U, capacity}}};
+    return esp::NvsBlobConfigValid({.partition = "nvs",
+                                    .name_space = name,
+                                    .entries = entries,
+                                    .scratch = std::span<uint8_t>{scratch}.first(capacity)});
+  };
+  KB_CHECK(valid("a", 1U));
+  KB_CHECK(valid("fifteen_chars__", 4000U));
+  KB_CHECK(!valid("sixteen_chars___", 1U));
+  KB_CHECK(!valid("", 1U));
+  KB_CHECK(!valid("a", 0U));
+  KB_CHECK(!valid("a", 4001U));
+}
+
+KB_TEST("nvs blob store: an erase that cannot check the record changes nothing") {
+  Fresh();
+  Rig rig;
+  const FakeWriteGate open{true};
+  KB_REQUIRE(rig.store.Write(1U, Record<4>(1U), kb::iface::WriteGateRef{open}) == Status::Ok);
+  const uint32_t before = fake::NvsTransitions();
+  fake::Fail("nvs_get_blob", ESP_FAIL);
+  KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{open}), Status::Fault);
+  KB_CHECK_EQ(fake::Calls("nvs_erase_key"), 0U);
+  KB_CHECK_EQ(fake::NvsTransitions(), before);
+}
+
+KB_TEST("nvs blob store: an erase whose marker cannot be read reports that, not success") {
+  Fresh();
+  Rig rig;
+  const FakeWriteGate open{true};
+  KB_REQUIRE(rig.store.Write(1U, Record<4>(1U), kb::iface::WriteGateRef{open}) == Status::Ok);
+  KB_REQUIRE(rig.store.Erase(1U, kb::iface::WriteGateRef{open}) == Status::Ok);
+  fake::Fail("nvs_get_u8", ESP_FAIL);
+  KB_CHECK_EQ(rig.store.Erase(1U, kb::iface::WriteGateRef{open}), Status::Fault);
+}
