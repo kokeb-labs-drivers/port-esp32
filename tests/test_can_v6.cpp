@@ -35,6 +35,22 @@ void ReenterRelease(void* context) {
 }
 } // namespace
 
+// The first open of controller 1 in this program: the port's table entry is as it was built.
+KB_TEST(
+    "can v6: a controller opened for the first time has counted nothing and is not recovering") {
+  Fresh();
+  esp::CanConfig c = Config();
+  c.controller = 1U;
+  esp::CanController can{c};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  fake::TwaiNodeState(TWAI_ERROR_BUS_OFF);
+  const kb::Result<esp::CanStatus> status = can.Status();
+  KB_REQUIRE(status.IsOk());
+  KB_CHECK(status.Value().state == esp::CanState::BusOff);
+  KB_CHECK_EQ(status.Value().tx_failed, 0U);
+  KB_CHECK_EQ(status.Value().rx_missed, 0U);
+}
+
 KB_TEST(
     "can v6: EnsureReady makes one node, passes the bit rate and mode, and Release deletes it") {
   Fresh();
@@ -466,4 +482,32 @@ KB_TEST("can v6: Release waits for running calls") {
   KB_CHECK_EQ(can.Release(), Status::Ok);
   KB_CHECK_EQ(fake::TwaiNodesAlive(), 0);
   KB_CHECK_EQ(can.Receive(frame, kb::Milliseconds{1U}), Status::NotReady);
+}
+
+KB_TEST("can v6: no CLKOUT or bus-off pin, both queues retired at Release, one byte is sent") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(fake::TwaiClkoutPin(), -1);
+  KB_CHECK_EQ(fake::TwaiBusOffPin(), -1);
+  KB_CHECK_EQ(can.Send(Frame(1U, 1U), kb::Milliseconds{0U}), Status::Ok);
+  KB_REQUIRE(fake::TwaiSent().size() == 1U);
+  KB_CHECK_EQ(fake::TwaiSent()[0].buffer_len, 1U);
+  KB_CHECK_EQ(fake::TwaiSent()[0].data[0], 0x10U);
+  CanFrame frame{};
+  KB_CHECK_EQ(can.Receive(frame, kb::Milliseconds{1001U}), Status::Timeout);
+  KB_CHECK_EQ(fake::QueueLastTicks(), 1001U); // never shorter than asked
+  KB_CHECK_EQ(can.Release(), Status::Ok);
+  KB_CHECK_EQ(fake::Calls("vQueueDelete"), 2U);
+}
+
+KB_TEST("can v6: a bus-off node refuses a Send at once, without waiting for the turn") {
+  Fresh();
+  esp::CanController can{Config()};
+  KB_REQUIRE(can.EnsureReady() == Status::Ok);
+  KB_CHECK_EQ(can.Send(Frame(1U, 1U), kb::Milliseconds{0U}), Status::Ok);
+  fake::TwaiNodeState(TWAI_ERROR_BUS_OFF);
+  const uint32_t waits = fake::Calls("xQueueReceive");
+  KB_CHECK_EQ(can.Send(Frame(2U, 1U), kb::Milliseconds{500U}), Status::BusError);
+  KB_CHECK_EQ(fake::Calls("xQueueReceive"), waits);
 }

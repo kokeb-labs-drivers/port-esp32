@@ -1,0 +1,172 @@
+# Mutants of .github/workflows/ci-mutation.yml that no test can kill: the program behaves the same. Each id comes
+# from the mutation report and changes with its line, so a run fails on an id that no longer exists; remove or
+# renew the entry then. Add one only with a reason that is true for every build of the port.
+equivalent:
+  - id: m-7778a2a6cc36  # src/adc.cpp:133 const: '0' -> '1'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-602342f72195  # src/adc.cpp:159 const: '0' -> '1'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-e49fd61291e8  # src/boundary/adc.cpp:196 const: '0' -> '1'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-4266958a64e9  # src/boundary/adc.cpp:204 const: '0' -> '1'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-3fe4dc5d5511  # src/adc_stream.cpp:54 const: '0U' -> '1U'
+    reason: "first_unit is assigned at i == 0, before the first comparison that depends on it."
+  - id: m-3cd4d2b2bb5a  # src/adc_stream.cpp:56 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-3c0ea5c9fc73  # src/adc_stream.cpp:57 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-1c14aba264cd  # src/adc_stream.cpp:37 const: '0U' -> '1U'
+    reason: "Only a first pin below 0 makes the two counts differ, and Check() refuses that pin either way (InvalidArgument)."
+  - id: m-65dc97159e22  # src/adc_stream.cpp:134 const: '0U' -> '1U'
+    reason: "AdcResultBytes() is the SoC constant 2 or 4 and a configured sample_hz is at least the SoC minimum, so both guards are true with either bound."
+  - id: m-979bbd962be4  # src/adc_stream.cpp:134 const: '0U' -> '1U'
+    reason: "AdcResultBytes() is the SoC constant 2 or 4 and a configured sample_hz is at least the SoC minimum, so both guards are true with either bound."
+  - id: m-609721930f72  # src/adc_stream.cpp:138 const: '1U' -> '0U'
+    reason: "AdcSdkFrameBuffers() is a constant above 1, so the guard is always true and the other arm is unreachable."
+  - id: m-788b71228e71  # src/adc_stream.cpp:138 const: '0U' -> '1U'
+    reason: "AdcSdkFrameBuffers() is a constant above 1, so the guard is always true and the other arm is unreachable."
+  - id: m-842cb9385f27  # src/adc_stream.cpp:138 ror-gt: '>' -> '>='
+    reason: "AdcSdkFrameBuffers() is a constant above 1, so the guard is always true and the other arm is unreachable."
+  - id: m-7c5418f434db  # src/adc_stream.cpp:157 const: '0U' -> '1U'
+    reason: "The result width is the SoC constant 2 or 4, so it differs from 0 and from 1 alike."
+  - id: m-9974bcf604d1  # src/adc_stream.cpp:169 const: '0U' -> '1U'
+    reason: "The result width is the SoC constant 2 or 4, so it differs from 0 and from 1 alike."
+  - id: m-92c7145cf4d8  # src/boundary/adc.cpp:75 const: '10U' -> '11U'
+    reason: "An eleventh channel number never matches: adc_channel_t values given by the driver are 0 to 9."
+  - id: m-732763457f3d  # src/boundary/adc.cpp:76 const: '0U' -> '1U'
+    reason: "Every channel the driver returns is found by the loop, which overwrites the initial value."
+  - id: m-0528ac5930fb  # src/boundary/adc.cpp:77 const: '0U' -> '1U'
+    reason: "Channel 0 is already the initial value of number, and index 10 matches no channel."
+  - id: m-0c89de1901af  # src/boundary/adc.cpp:77 ror-lt: '<' -> '<='
+    reason: "Channel 0 is already the initial value of number, and index 10 matches no channel."
+  - id: m-2d1169be0e1b  # src/boundary/adc.cpp:392 const: '0U' -> '1U'
+    reason: "An unknown or 1-byte cache line is below the conversion size, which is then returned."
+  - id: m-2f29fd3d6892  # src/boundary/adc.cpp:394 const: '0U' -> '1U'
+    reason: "An unknown or 1-byte cache line is below the conversion size, which is then returned."
+  - id: m-c5678aebc107  # src/boundary/adc.cpp:397 ror-gt: '>' -> '>='
+    reason: "Both arms of the conditional give the same value when the two operands are equal."
+  - id: m-0da93e4241c5  # src/boundary/adc.cpp:448 const: '0U' -> '1U'
+    reason: "The bytes shifted in push the initial value above every field that is read."
+  - id: m-cbc267b45d03  # src/boundary/spi.cpp:68 const: '0U' -> '1U'
+    reason: "The caller takes the larger of the cache line and kSpiDmaAlign, which is above 1."
+  - id: m-27d5ee46b5b3  # src/boundary/spi.cpp:70 const: '0U' -> '1U'
+    reason: "The caller takes the larger of the cache line and kSpiDmaAlign, which is above 1."
+  - id: m-d63d115f8f2f  # src/boundary/spi.cpp:203 const: '2U' -> '3U'
+    reason: "The span is only cut into [0, bytes) and [half, half + bytes), both inside the first two halves."
+  - id: m-17d0e9f3237f  # src/boundary/dma.cpp:40 const: '0U' -> '1U'
+    reason: "The caller takes the larger of the cache line and kDmaAlignmentBytes, which is above 1."
+  - id: m-33172e7b2567  # src/boundary/dma.cpp:45 ror-gt: '>' -> '>='
+    reason: "Both arms of the conditional give the same value when the two operands are equal."
+  - id: m-3f9f7d10aa22  # inc/kb/port/esp32/nvs_blob_store.hpp:215 ror-gt: '>' -> '>='
+    reason: "Both arms of the conditional give the same value when the two operands are equal."
+  - id: m-818857b58880  # src/boundary/can.cpp:157 ror-gt: '>' -> '>='
+    reason: "Both arms of the conditional give the same value when the two operands are equal."
+  - id: m-494406d8d257  # src/boundary/can.cpp:547 ror-gt: '>' -> '>='
+    reason: "Both arms of the conditional give the same value when the two operands are equal."
+  - id: m-702234c81bc6  # inc/kb/port/esp32/error.hpp:150 ror-gt: '>' -> '>='
+    reason: "Both arms of the conditional give the same value when the two operands are equal."
+  - id: m-a7d67a10ea18  # inc/kb/port/esp32/dma.hpp:119 ror-gt: '>' -> '>='
+    reason: "Both arms of the conditional give the same value when the two operands are equal."
+  - id: m-397fcc828760  # src/spi.cpp:257 ror-le: '<=' -> '<'
+    reason: "Both arms of the conditional give the same value when the two operands are equal."
+  - id: m-32b10a74c26c  # inc/kb/port/esp32/adc_stream.hpp:375 ror-lt: '<' -> '<='
+    reason: "Both arms of the conditional give the same value when the two operands are equal."
+  - id: m-b939fe061fba  # src/boundary/uart.cpp:143 ror-gt: '>' -> '>='
+    reason: "A count of 0 gives 0 in both arms."
+  - id: m-b66930e82528  # src/boundary/uart.cpp:151 ror-gt: '>' -> '>='
+    reason: "A count of 0 gives 0 in both arms."
+  - id: m-888a5d94cad0  # src/uart.cpp:121 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-9b6cd5f821e7  # src/uart.cpp:174 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-4f80423879de  # src/system.cpp:117 const: '0' -> '1'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-c90415e213ac  # src/boundary/nvs_blob_store.cpp:55 const: '0U' -> '1U'
+    reason: "nvs_open_from_partition writes the handle; it is used only when the open succeeded."
+  - id: m-2e11979cd051  # src/boundary/nvs_blob_store.cpp:69 const: '0U' -> '1U'
+    reason: "nvs_open_from_partition writes the handle; it is used only when the open succeeded."
+  - id: m-edf0c79bae8f  # src/boundary/nvs_blob_store.cpp:82 const: '0U' -> '1U'
+    reason: "nvs_open_from_partition writes the handle; it is used only when the open succeeded."
+  - id: m-9f3b4a4b8a05  # src/boundary/nvs_blob_store.cpp:91 const: '0U' -> '1U'
+    reason: "nvs_open_from_partition writes the handle; it is used only when the open succeeded."
+  - id: m-4c0fa46e72b3  # src/boundary/nvs_blob_store.cpp:59 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-8a363cfbd24b  # src/boundary/nvs_blob_store.cpp:95 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-c37a5ab54425  # src/nvs_blob_store.cpp:112 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-8fa595a06fd4  # src/nvs_blob_store.cpp:130 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-db7b55bbf5db  # src/nvs_blob_store.cpp:154 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-d89d585a4000  # src/nvs_blob_store.cpp:171 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-084997cc5c25  # src/nvs_blob_store.cpp:216 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-f838b51af32a  # src/nvs_blob_store.cpp:272 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-62e2ad646a97  # src/nvs_blob_store.cpp:22 const: '16' -> '17'
+    reason: "The table is only indexed with a nibble (0 to 15); a 17th element is never read."
+  - id: m-b9950aecc2ae  # src/boundary/can.cpp:179 const: '0U' -> '1U'
+    reason: "The byte is the gate queue's token: only its presence counts, its value is never read."
+  - id: m-920a5f269825  # src/boundary/can.cpp:199 const: '0U' -> '1U'
+    reason: "The byte is the gate queue's token: only its presence counts, its value is never read."
+  - id: m-d964409f7b07  # src/boundary/can.cpp:230 const: '0U' -> '1U'
+    reason: "The byte is the gate queue's token: only its presence counts, its value is never read."
+  - id: m-5f643a0281a1  # src/boundary/can.cpp:392 const: '0U' -> '1U'
+    reason: "The byte is the gate queue's token: only its presence counts, its value is never read."
+  - id: m-b8b682eda515  # src/boundary/can.cpp:416 const: '0U' -> '1U'
+    reason: "The byte receives the gate queue's token, whose value is never read."
+  - id: m-67f27b729a2e  # src/boundary/can.cpp:232 const: '0U' -> '1U'
+    reason: "The one-slot gate queue is empty at this send, so a wait of 1 tick never waits."
+  - id: m-b92258d2420a  # src/boundary/can.cpp:393 const: '0U' -> '1U'
+    reason: "The one-slot gate queue is empty at this send, so a wait of 1 tick never waits."
+  - id: m-7b25b08f5f90  # src/boundary/can.cpp:69 const: '0U' -> '1U'
+    reason: "The receive callback writes every field before an item is queued, and only queued items are read."
+  - id: m-c3416a0da668  # src/boundary/can.cpp:70 const: '0U' -> '1U'
+    reason: "The receive callback writes every field before an item is queued, and only queued items are read."
+  - id: m-ff43bda38994  # src/boundary/can.cpp:71 const: '0U' -> '1U'
+    reason: "The receive callback writes every field before an item is queued, and only queued items are read."
+  - id: m-f16ead5ffa0d  # src/caller_record.cpp:21 const: '0U' -> '1U'
+    reason: "An unused entry (owner 0) is never found, and Set writes every field before an entry is found."
+  - id: m-30b7022b9a49  # src/caller_record.cpp:23 const: '0U' -> '1U'
+    reason: "An unused entry (owner 0) is never found, and Set writes every field before an entry is found."
+  - id: m-b716b4dadb81  # src/caller_record.cpp:28 const: '0U' -> '1U'
+    reason: "The clock only orders the entries of one thread; starting at 1 keeps the order."
+  - id: m-21fed0c4d263  # src/caller_record.cpp:67 ror-lt: '<' -> '<='
+    reason: "It differs only between entries with equal stamps, which are unused ones; which unused slot is filled cannot be seen."
+  - id: m-c006e33baf4d  # src/pwm.cpp:239 const: '0U' -> '1U'
+    reason: "A ready channel holds one use of its timer, so users is at least 1 here and both forms give users - 1."
+  - id: m-f112c35b6459  # src/pwm.cpp:239 const: '0U' -> '1U'
+    reason: "A ready channel holds one use of its timer, so users is at least 1 here and both forms give users - 1."
+  - id: m-61c90e1eba80  # src/i2c.cpp:79 const: '0U' -> '1U'
+    reason: "0 and 1 are both reserved addresses that AddressValid refuses, so either forces the next transfer to set its address."
+  - id: m-e53b209b1319  # src/i2c.cpp:189 const: '0U' -> '1U'
+    reason: "0 and 1 are both reserved addresses that AddressValid refuses, so either forces the next transfer to set its address."
+  - id: m-6f6d9607bcb7  # src/i2c.cpp:343 const: '0U' -> '1U'
+    reason: "0 and 1 are both reserved addresses that AddressValid refuses, so either forces the next transfer to set its address."
+  - id: m-ce5438b7bb5f  # inc/kb/port/esp32/i2c.hpp:191 const: '0U' -> '1U'
+    reason: "0 and 1 are both reserved addresses that AddressValid refuses, so either forces the first transfer to set its address."
+  - id: m-02e0691cc89f  # inc/kb/port/esp32/adc.hpp:101 const: '0U' -> '1U'
+    reason: "EnsureReady writes the member before every use of it."
+  - id: m-72009be57685  # inc/kb/port/esp32/adc.hpp:102 const: '0U' -> '1U'
+    reason: "EnsureReady writes the member before every use of it."
+  - id: m-d1fa95c0e5da  # inc/kb/port/esp32/adc.hpp:103 const: '0U' -> '1U'
+    reason: "EnsureReady writes the member before every use of it."
+  - id: m-ec52bfc8e314  # inc/kb/port/esp32/spi.hpp:269 const: '0U' -> '1U'
+    reason: "slot_ is read only after a slot was claimed, which writes it."
+  - id: m-e2c0f9f5a6fb  # inc/kb/port/esp32/spi.hpp:202 bool-false: 'false' -> 'true'
+    reason: "staging_held_ is written but never read."
+  - id: m-107b2787b02b  # src/spi.cpp:128 bool-false: 'false' -> 'true'
+    reason: "staging_held_ is written but never read."
+  - id: m-6ba32bea39af  # src/spi.cpp:401 bool-false: 'false' -> 'true'
+    reason: "staging_held_ is written but never read."
+  - id: m-8d1596fdb490  # inc/kb/port/esp32/spi_dma.hpp:195 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-a70b1c14cbdb  # inc/kb/port/esp32/spi_dma.hpp:213 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-4ac8ff21f4dd  # inc/kb/port/esp32/spi_dma.hpp:288 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."
+  - id: m-165a0afe1a64  # src/spi_dma.cpp:87 const: '0U' -> '1U'
+    reason: "The initial value is never read: the callee writes it before any use, and on an error the port discards it."

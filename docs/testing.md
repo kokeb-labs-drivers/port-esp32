@@ -25,6 +25,7 @@ any duty.
 | Test | Proves |
 | --- | --- |
 | `kb_port_esp32_tests` | Every member of every type, every refusal and every SDK error path, over the fakes of a chip with TWAI and curve-fitting calibration; the `*Ref` of each contract at run time |
+| `kb_port_esp32_limits_tests` | Slot, pin and buffer limits, public defaults and the settings handed to ESP-IDF, in a process of their own: no earlier test has left claims behind |
 | `kb_port_esp32_minimal_tests` | The same boundary files built for a chip without TWAI, with line-fitting calibration, ESP-IDF v6's I2C code and a 100 Hz tick; and the GPIO ISR service installed by the application |
 | `kb_port_esp32_compile_fail_*` | Misuse is a compile error: a `*Ref` of the wrong contract, a copied controller, an output pin as an input |
 | `kb_port_esp32_header_checks` | Each public header compiles on its own as ISO C++20 with the strict flags |
@@ -59,7 +60,7 @@ pinned), joined by one gate
 | `ci-cross-build.yml` | `ru-cross-build` | The platform-free logic for Cortex-M0+, M4F and M7F |
 | `ci-cmake-matrix.yml` | `ru-cmake-matrix` | In the ESP-IDF v5.5 container: `port_selftest` for every ESP32 target. In the ESP-IDF v6.1 container: `port_selftest` for ESP32-C6 and ESP32-S3 |
 | `ci-layering.yml` | `ru-layering` | SDK headers only in boundary files, the poison build of the platform-free code |
-| `ci-mutation.yml` | `ru-mutation` | Mutation testing of `inc/` and `src/`, report only: changed lines on a pull request, everything on `main` and tags |
+| `ci-mutation.yml` | `ru-mutation` | Mutation testing of `inc/` and `src/`, fails below 80 % killed (equivalents in `_config/mutation-equivalents.yml`): changed lines on a pull request, everything on `main` and tags |
 | `ci-tsan.yml` | own job | `tools/tsan.sh`: the host tests, the threaded ones among them, under ThreadSanitizer |
 | `ci-sbom.yml` | own job | The SPDX 2.3 SBOM of the release assets with the vendored kb-core (`tools/sbom_vendored.py`), kept as an artifact |
 | `ci-target-checks.yml` | own job | `tools/idf_checks.sh`: the ESP32-C6 build reproduces byte for byte; size, static RAM, stack-frame and no-heap budgets of the port's objects for ESP32-C6 and ESP32-S3 (`tools/size_budgets.json`) |

@@ -60,6 +60,9 @@ kb_port_esp32_test(kb_port_esp32_tests
           test_watchdog.cpp test_system.cpp test_nvs_blob_store.cpp
           test_internals.cpp
   LIBS kb_port_esp32_full kb::interfaces_host)
+# Slot and pin limits, which need a process that no earlier test left claims in.
+kb_port_esp32_test(kb_port_esp32_limits_tests SOURCES test_limits.cpp test_defaults.cpp
+  LIBS kb_port_esp32_full kb::interfaces_host)
 kb_port_esp32_test(kb_port_esp32_minimal_tests SOURCES test_minimal.cpp LIBS kb_port_esp32_minimal)
 # What differs on ESP-IDF 6: the CAN boundary over the node API, and the DMA memory rule.
 kb_port_esp32_test(kb_port_esp32_v6_tests SOURCES test_can_v6.cpp test_dma_v6.cpp test_dma.cpp

@@ -14,13 +14,18 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ### Added
 
+- The mutation testing job gates CI: a run fails below 80 % of the mutants killed (level `standard`; it was report
+  only). Mutants that cannot change behaviour are listed with their reason in `_config/mutation-equivalents.yml`. Host
+  tests for the survivors: the public defaults and enumeration values, release paths, slot and device limits, the SPI
+  and ADC boundary results, and the settings handed to ESP-IDF, which the fake now records. No port code changed.
+
 - Host tests at the limits and on the error paths, found through the mutation report: the inclusive limits of every
   configuration, the SPI call bound at exactly kMaxTimeout, the I2C NACK, ambiguous and timeout bands to the
   microsecond, the UART refill wait, the PWM one-bit frequency limit, the ADC stream lap threshold, the claim tables
   and caller records; the ESP-IDF fake now records the pulls, the SPI bus configuration, the ADC attenuation and the
   UART driver's buffer and interrupt flags. No port code changed.
 
-- CI quality gates: an SPDX SBOM with the vendored kb-core; mutation testing (report only); libFuzzer targets for the
+- CI quality gates: an SPDX SBOM with the vendored kb-core; mutation testing; libFuzzer targets for the
   ADC result decoding and both CAN receive paths (`tests/fuzz`, replayed by CTest); MC/DC gated at 90 %;
   ThreadSanitizer on the host tests (`tools/tsan.sh`); a reproducible-build check of the ESP32-C6 binaries and size,
   stack-frame and no-heap budgets of the port's objects (`tools/idf_checks.sh`, `KB_PORT_ESP32_STACK_USAGE`).
