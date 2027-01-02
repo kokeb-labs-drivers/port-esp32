@@ -1,0 +1,249 @@
+/* Kokeb Labs learning components (kb-learn.js beside this file): the layer stack, the tour, the explorer, the filter
+ * and the step-through of sequence figures. Colours come from the theme tokens (--kb-*) in kokeb.css, so light and
+ * dark follow the page and keep the contrast checked there. Mobile first: base rules for a phone, wider layouts in
+ * media queries.
+ */
+
+/* ------------------------------------------------------------------ layer stack */
+.md-typeset .kb-stack {
+  list-style: none;
+  margin: 1.2em 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  counter-reset: none;
+}
+.md-typeset .kb-stack > li {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--kb-line-strong);
+  border-left: 0.3rem solid var(--kb-stack-tone, var(--kb-line-strong));
+  border-radius: var(--kb-radius);
+  background: var(--md-default-bg-color);
+}
+.md-typeset .kb-stack > li > *,
+.md-typeset .kb-stack .kb-stack__btn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: inherit;
+}
+.md-typeset .kb-stack .kb-stack__btn { cursor: pointer; }
+.md-typeset .kb-stack .kb-stack__btn:hover { background: var(--kb-surface); }
+.md-typeset .kb-stack b,
+.md-typeset .kb-stack strong { font-weight: 700; }
+.md-typeset .kb-stack small { color: var(--kb-muted); font-size: 0.85em; }
+.md-typeset .kb-stack > li.is-active {
+  background: var(--kb-brand-soft);
+  border-color: var(--kb-brand-strong);
+  box-shadow: var(--kb-shadow);
+}
+.md-typeset .kb-stack [data-tone="teal"],
+.md-typeset .kb-stack > li[data-tone="teal"] { --kb-stack-tone: var(--kb-teal); }
+.md-typeset .kb-stack > li[data-tone="brand"] { --kb-stack-tone: var(--kb-brand-strong); }
+.md-typeset .kb-stack > li[data-tone="slate"] { --kb-stack-tone: var(--kb-muted); }
+.md-typeset .kb-stack > li.kb-stack__gap {
+  border: 0;
+  background: none;
+  text-align: center;
+  color: var(--kb-muted);
+  font-size: 0.8em;
+}
+.md-typeset .kb-stack > li.kb-stack__gap > * { display: block; padding: 0.1rem; text-align: center; }
+
+/* ------------------------------------------------------------------ tour */
+.md-typeset .kb-tour {
+  counter-reset: kb-tour;
+  margin: 1.5em 0;
+}
+.md-typeset .kb-tour__step {
+  counter-increment: kb-tour;
+  position: relative;
+  padding: 0.2rem 0 0.2rem 2.6rem;
+  margin: 0 0 1.2em;
+}
+.md-typeset .kb-tour__step::before {
+  content: counter(kb-tour);
+  position: absolute;
+  left: 0;
+  top: 0.15rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  line-height: 1.9rem;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #ffffff;
+  background: var(--kb-brand);
+}
+[data-md-color-scheme="slate"] .md-typeset .kb-tour__step::before {
+  color: var(--kb-palette-night);
+  background: var(--kb-brand-strong);
+}
+.md-typeset .kb-tour__step > :first-child { margin-top: 0.15rem; }
+.md-typeset .kb-tour--live .kb-tour__step {
+  min-height: 9rem;
+  padding-top: 0.9rem;
+  padding-bottom: 0.4rem;
+  margin-bottom: 0;
+}
+.md-typeset .kb-tour--live .kb-tour__step::before { top: 0.95rem; content: attr(data-step); }
+.md-typeset .kb-tour__step [tabindex="-1"]:focus { outline: none; }
+.md-typeset .kb-tour__progress {
+  height: 0.3rem;
+  border-radius: 1rem;
+  background: var(--kb-surface-2);
+  overflow: hidden;
+}
+.md-typeset .kb-tour__progress > span {
+  display: block;
+  height: 100%;
+  background: var(--kb-teal);
+  transition: width 0.2s ease;
+}
+.md-typeset .kb-tour__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--kb-line);
+}
+.md-typeset .kb-tour__bar .md-button { margin: 0; min-width: 6.5rem; text-align: center; }
+.md-typeset .kb-tour__bar .md-button[disabled] { opacity: 0.45; cursor: default; pointer-events: none; }
+.md-typeset .kb-tour__count { margin: 0; color: var(--kb-muted); font-size: 0.8rem; text-align: center; }
+.md-typeset .kb-tour__all,
+.md-typeset .kb-explorer__clear {
+  margin-top: 0.6rem;
+  padding: 0.2rem 0;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--md-typeset-a-color);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Tour beside its stack on a wide screen. */
+.md-typeset .kb-walk { display: grid; gap: 1rem; }
+@media screen and (min-width: 60em) {
+  .md-typeset .kb-walk { grid-template-columns: minmax(14rem, 0.85fr) 1.4fr; align-items: start; gap: 2rem; }
+  .md-typeset .kb-walk > .kb-stack { position: sticky; top: 5.5rem; margin-top: 1.5em; }
+}
+
+/* ------------------------------------------------------------------ explorer and filter */
+.md-typeset .kb-explorer__tools {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1em 0 1.2em;
+  padding: 0.8rem;
+  border: 1px solid var(--kb-line);
+  border-radius: var(--kb-radius-lg);
+  background: var(--kb-surface);
+}
+.md-typeset .kb-search { display: grid; gap: 0.25rem; }
+.md-typeset .kb-search__label { font-size: 0.75rem; font-weight: 700; color: var(--kb-muted); }
+.md-typeset .kb-search__input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.7rem;
+  font: inherit;
+  color: var(--kb-ink);
+  background: var(--md-default-bg-color);
+  border: 1px solid var(--kb-line-strong);
+  border-radius: var(--kb-radius);
+}
+.md-typeset .kb-search__input::placeholder { color: var(--kb-muted); opacity: 1; }
+.md-typeset .kb-chiprow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.md-typeset .kb-chiprow__label {
+  width: 100%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--kb-muted);
+}
+.md-typeset .kb-chipbtn {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.85rem;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--kb-ink);
+  background: var(--md-default-bg-color);
+  border: 1px solid var(--kb-line-strong);
+  border-radius: 2rem;
+  cursor: pointer;
+}
+.md-typeset .kb-chipbtn:hover { border-color: var(--kb-teal); }
+.md-typeset .kb-chipbtn[aria-pressed="true"] {
+  color: #ffffff;
+  background: var(--kb-brand);
+  border-color: var(--kb-brand);
+}
+[data-md-color-scheme="slate"] .md-typeset .kb-chipbtn[aria-pressed="true"] {
+  color: var(--kb-palette-night);
+  background: var(--kb-brand-strong);
+  border-color: var(--kb-brand-strong);
+}
+.md-typeset .kb-explorer__status { margin: 0; font-size: 0.8rem; color: var(--kb-muted); }
+.md-typeset .kb-explorer__tools .kb-explorer__clear { margin: 0; justify-self: start; }
+.md-typeset .kb-explorer__empty { color: var(--kb-muted); }
+@media screen and (min-width: 45em) {
+  .md-typeset .kb-chiprow__label { width: 5.5rem; }
+  .md-typeset .kb-chipbtn { min-height: 2.25rem; }
+}
+
+.md-typeset .kb-explorer__group > h3 { margin-top: 1.4em; }
+.md-typeset .kb-explorer__list { display: grid; gap: 0.6rem; }
+@media screen and (min-width: 45em) {
+  .md-typeset .kb-explorer__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.md-typeset .kb-explorer__item {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--kb-line);
+  border-radius: var(--kb-radius);
+  background: var(--md-default-bg-color);
+}
+.md-typeset .kb-explorer__item > p { margin: 0.2em 0; }
+.md-typeset .kb-explorer__item > p:first-child { margin-top: 0; font-weight: 700; }
+.md-typeset .kb-explorer__item > p:last-child { margin-bottom: 0; }
+.md-typeset .kb-explorer__item .kb-badge { font-weight: 600; }
+
+/* ------------------------------------------------------------------ learning-path cards */
+.md-typeset .kb-path-meta { color: var(--kb-muted); font-size: 0.85em; }
+
+/* ------------------------------------------------------------------ step-through of a sequence figure */
+/* Under every seq figure (hooks.py): closed until asked for, styled like the figure description beside it. */
+.md-typeset details.kb-figure-steps {
+  margin-top: 0.4em;
+  border-left-width: 1px;
+}
+.md-typeset details.kb-figure-steps > summary { background: transparent; font-size: 0.7rem; }
+.md-typeset details.kb-figure-steps > summary::before { background-color: var(--kb-teal); }
+.md-typeset details.kb-figure-steps .kb-walk { margin-bottom: 0.6em; }
+.md-typeset details.kb-figure-steps .kb-tour__step code { word-break: break-word; }
+
+[hidden] { display: none !important; }
+
+@media print {
+  .md-typeset .kb-explorer__tools,
+  .md-typeset .kb-tour__bar,
+  .md-typeset .kb-tour__all,
+  .md-typeset .kb-tour__progress { display: none !important; }
+  .md-typeset .kb-tour__step[hidden],
+  .md-typeset .kb-explorer__item[hidden],
+  .md-typeset .kb-explorer__group[hidden] { display: block !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset .kb-tour__progress > span { transition: none; }
+}
