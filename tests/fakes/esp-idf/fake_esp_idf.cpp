@@ -107,6 +107,16 @@ struct PendingHook {
 
 struct State {
   std::vector<Injection> injections;
+  int spi_queue_size{-1};
+  i2c_master_bus_config_t i2c_bus_config{};
+  int gpio_isr_flags{-1};
+  int ledc_hpoint{-1};
+  uintptr_t iram_low{0U};
+  uintptr_t iram_high{0U};
+  int twai_mode{-1};
+  uint32_t twai_clkout_divider{UINT32_MAX};
+  int twai_clkout_pin{0};
+  int twai_bus_off_pin{0};
   std::vector<PendingHook> hooks;
   std::map<std::string, uint32_t> calls;
   uint64_t now{0U};
@@ -530,6 +540,37 @@ size_t HeapLastAlign() {
 void CacheAlign(size_t bytes) {
   S().cache_align = bytes;
 }
+int SpiQueueSize() {
+  return S().spi_queue_size;
+}
+const i2c_master_bus_config_t& I2cBusConfigSeen() {
+  return S().i2c_bus_config;
+}
+int GpioIsrFlags() {
+  return S().gpio_isr_flags;
+}
+int LedcHpoint() {
+  return S().ledc_hpoint;
+}
+void IramRange(uintptr_t low, uintptr_t high) {
+  S().iram_low = low;
+  S().iram_high = high;
+}
+#ifndef KB_FAKE_IDF_V6
+twai_mode_t TwaiInstallMode() {
+  return static_cast<twai_mode_t>(S().twai_mode);
+}
+uint32_t TwaiClkoutDivider() {
+  return S().twai_clkout_divider;
+}
+#else
+int TwaiClkoutPin() {
+  return S().twai_clkout_pin;
+}
+int TwaiBusOffPin() {
+  return S().twai_bus_off_pin;
+}
+#endif
 void IramAll(bool on) {
   S().iram_all = on;
 }
@@ -991,6 +1032,7 @@ BaseType_t xQueueSendFromISR(QueueHandle_t queue, const void* item, BaseType_t* 
   return QueuePush(queue, item, "xQueueSendFromISR") ? pdTRUE : pdFALSE;
 }
 void vQueueDelete(QueueHandle_t queue) {
+  ++S().calls["vQueueDelete"];
   auto& all = S().rtos_queues;
   all.erase(
       std::remove_if(all.begin(), all.end(),
@@ -1072,9 +1114,12 @@ esp_err_t esp_clk_tree_src_get_freq_hz(soc_module_clk_t, esp_clk_tree_src_freq_p
   return ESP_OK;
 }
 uintptr_t fake_iram_low(void) {
-  return 0U;
+  return S().iram_low;
 }
 uintptr_t fake_iram_high(void) {
+  if (S().iram_high != 0U) {
+    return S().iram_high;
+  }
   return S().iram_all ? UINTPTR_MAX : 0U;
 }
 esp_err_t esp_cache_get_alignment(uint32_t, size_t* out_alignment) {
@@ -1145,8 +1190,9 @@ esp_err_t gpio_reset_pin(gpio_num_t pin) {
   S().pins[static_cast<std::size_t>(pin)].mode = GPIO_MODE_DISABLE;
   return ESP_OK;
 }
-esp_err_t gpio_install_isr_service(int) {
+esp_err_t gpio_install_isr_service(int flags) {
   FAKE_INJECT("gpio_install_isr_service");
+  S().gpio_isr_flags = flags;
   if (S().isr_service) {
     return ESP_ERR_INVALID_STATE;
   }
@@ -1184,6 +1230,7 @@ esp_err_t gpio_intr_disable(gpio_num_t pin) {
 // -------------------------------------------------------------------------------------------
 esp_err_t i2c_new_master_bus(const i2c_master_bus_config_t* config, i2c_master_bus_handle_t* bus) {
   FAKE_INJECT("i2c_new_master_bus");
+  S().i2c_bus_config = *config;
   *bus = &S().buses[static_cast<std::size_t>(config->i2c_port)];
   return ESP_OK;
 }
@@ -1310,6 +1357,7 @@ esp_err_t spi_bus_add_device(spi_host_device_t host, const spi_device_interface_
   S().spi_dev_used[i] = true;
   S().spi_dev_host[i] = static_cast<int>(host);
   S().spi_dev_clock[i] = config->clock_speed_hz;
+  S().spi_queue_size = config->queue_size;
   *handle = &S().spi_devs[i];
   S().spi_clock = config->clock_speed_hz;
   return ESP_OK;
@@ -1602,6 +1650,7 @@ esp_err_t ledc_timer_config(const ledc_timer_config_t* config) {
 }
 esp_err_t ledc_channel_config(const ledc_channel_config_t* config) {
   FAKE_INJECT("ledc_channel_config");
+  S().ledc_hpoint = config->hpoint;
   S().ledc_running[static_cast<std::size_t>(config->channel)] = true;
   S().ledc_duty[static_cast<std::size_t>(config->channel)] = config->duty;
   S().ledc_channel_timer[static_cast<std::size_t>(config->channel)] =
@@ -1703,6 +1752,8 @@ esp_err_t twai_driver_install_v2(const twai_general_config_t* general,
   FAKE_INJECT("twai_driver_install_v2");
   *handle = &S().twai[static_cast<std::size_t>(general->controller_id)];
   S().twai_quanta = timing->quanta_resolution_hz;
+  S().twai_mode = static_cast<int>(general->mode);
+  S().twai_clkout_divider = general->clkout_divider;
   ++S().twai_alive;
   S().twai_state = TWAI_STATE_STOPPED;
   return ESP_OK;
@@ -1789,6 +1840,8 @@ esp_err_t twai_new_node_onchip(const twai_onchip_node_config_t* config, twai_nod
   free_node->intr_priority = config->intr_priority;
   free_node->tx_pin = static_cast<int>(config->io_cfg.tx);
   free_node->rx_pin = static_cast<int>(config->io_cfg.rx);
+  S().twai_clkout_pin = static_cast<int>(config->io_cfg.quanta_clk_out);
+  S().twai_bus_off_pin = static_cast<int>(config->io_cfg.bus_off_indicator);
   free_node->self_test = config->flags.enable_self_test != 0U;
   free_node->listen_only = config->flags.enable_listen_only != 0U;
   ++S().tnodes_alive;

@@ -6,6 +6,7 @@
 #include <mutex>
 #include <thread>
 
+#include "sdk.hpp"
 #include "support.hpp"
 
 namespace {
@@ -309,4 +310,28 @@ KB_TEST("can: a standard data frame carries no flags and every byte, in both dir
   KB_CHECK_EQ(can.Receive(got, kb::Milliseconds{5U}), Status::Ok);
   KB_CHECK_EQ(got.data[0], 0x5AU);
   KB_CHECK_EQ(got.data[1], 0U);
+}
+
+KB_TEST("can: the driver gets the mode asked and no CLKOUT") {
+  Fresh();
+  const std::array<esp::CanMode, 3> modes{esp::CanMode::Normal, esp::CanMode::NoAck,
+                                          esp::CanMode::ListenOnly};
+  const std::array<twai_mode_t, 3> wanted{TWAI_MODE_NORMAL, TWAI_MODE_NO_ACK,
+                                          TWAI_MODE_LISTEN_ONLY};
+  for (std::size_t i = 0U; i < modes.size(); ++i) {
+    esp::CanConfig c = Config();
+    c.mode = modes[i];
+    esp::CanController can{c};
+    KB_REQUIRE(can.EnsureReady() == Status::Ok);
+    KB_CHECK_EQ(fake::TwaiInstallMode(), wanted[i]);
+    KB_CHECK_EQ(fake::TwaiClkoutDivider(), 0U);
+  }
+}
+
+KB_TEST("can: the boundary refuses a bit rate without a timing") {
+  Fresh();
+  esp::CanConfig c = Config();
+  c.bitrate = 333333U;
+  KB_CHECK_EQ(kb::port::esp32::sdk::TwaiOpen(c), ESP_ERR_INVALID_ARG);
+  KB_CHECK_EQ(fake::Calls("twai_driver_install_v2"), 0U);
 }

@@ -303,6 +303,29 @@ void NvsPutU8(const char* name_space, const char* key, uint8_t value);
 /** @brief Removes an entry without a transition (a record the flash lost). */
 void NvsRemove(const char* name_space, const char* key);
 
+// --- what the SDK was configured with
+// ----------------------------------------------------------------------
+/** @brief The queue size of the last spi_bus_add_device. */
+[[nodiscard]] int SpiQueueSize();
+/** @brief The configuration of the last i2c_new_master_bus. */
+[[nodiscard]] const i2c_master_bus_config_t& I2cBusConfigSeen();
+/** @brief The flags of the last gpio_install_isr_service (-1: none yet). */
+[[nodiscard]] int GpioIsrFlags();
+/** @brief The hpoint of the last ledc_channel_config. */
+[[nodiscard]] int LedcHpoint();
+/** @brief IRAM is [low, high) for esp_ptr_in_iram()'s test on an address; 0, 0 follows IramAll().
+ */
+void IramRange(uintptr_t low, uintptr_t high);
+#ifndef KB_FAKE_IDF_V6
+/** @brief The mode and the CLKOUT divider of the last twai_driver_install_v2. */
+[[nodiscard]] twai_mode_t TwaiInstallMode();
+[[nodiscard]] uint32_t TwaiClkoutDivider();
+#else
+/** @brief The CLKOUT and bus-off indicator pins of the last node. */
+[[nodiscard]] int TwaiClkoutPin();
+[[nodiscard]] int TwaiBusOffPin();
+#endif
+
 // --- log
 // ----------------------------------------------------------------------------------------------
 [[nodiscard]] const std::string& LastLog();
