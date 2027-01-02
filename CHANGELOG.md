@@ -5,12 +5,10 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 
 ## [Unreleased]
 
-### Changed
+## [0.1.0-rc.3] - 2027-01-01
 
-- **The pinned ESP-IDF is v5.5.7** (was v5.5.6): the CI containers of the ESP32 builds and of the target checks, by
-  digest. It has Mbed TLS 3.6.8, which fixes 19 security advisories of 3.6.7, and the compiler GCC 14.4.0 (was
-  14.2.0). The SDK sources that this port relies on were compared: no code of the port changes. One thing in
-  docs/peripherals/nvs-blob-store.md does: NVS skips an equal write for records of more than one chunk only since v5.5.7.
+Release candidate. Nothing new was verified on hardware: no bench run is recorded in
+`docs/assurance/bench/runs/`.
 
 ### Added
 
@@ -18,26 +16,21 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
   only). Mutants that cannot change behaviour are listed with their reason in `_config/mutation-equivalents.yml`. Host
   tests for the survivors: the public defaults and enumeration values, release paths, slot and device limits, the SPI
   and ADC boundary results, and the settings handed to ESP-IDF, which the fake now records. No port code changed.
-
 - Host tests at the limits and on the error paths, found through the mutation report: the inclusive limits of every
   configuration, the SPI call bound at exactly kMaxTimeout, the I2C NACK, ambiguous and timeout bands to the
   microsecond, the UART refill wait, the PWM one-bit frequency limit, the ADC stream lap threshold, the claim tables
   and caller records; the ESP-IDF fake now records the pulls, the SPI bus configuration, the ADC attenuation and the
   UART driver's buffer and interrupt flags. No port code changed.
-
 - CI quality gates: an SPDX SBOM with the vendored kb-core; mutation testing; libFuzzer targets for the
   ADC result decoding and both CAN receive paths (`tests/fuzz`, replayed by CTest); MC/DC gated at 90 %;
   ThreadSanitizer on the host tests (`tools/tsan.sh`); a reproducible-build check of the ESP32-C6 binaries and size,
   stack-frame and no-heap budgets of the port's objects (`tools/idf_checks.sh`, `KB_PORT_ESP32_STACK_USAGE`).
-
 - `gcovr.cfg` with `merge-mode-functions = separate`: coverage over the two test libraries that compile the v5.5 and the
   v6 body of `can.cpp` and `dma.cpp` no longer aborts on a function that sits on two lines. Both bodies are counted
   (`can.cpp`: 314 lines, 30 functions); the floors are unchanged.
-
 - `tools/check_layout.py` refuses a document that claims the port was verified on the bench while
   `docs/assurance/bench/runs/` holds no run record; the docs claimed it for ESP-IDF v5.5 and its CAN path, and no run
   has been recorded (they now say "pinned").
-
 - ESP-IDF v6.1 support next to the pinned v5.5 (builds for ESP32-C6 and ESP32-S3 on v5.5.6 and v6.1.1). Two boundary
   files branch on `ESP_IDF_VERSION` (v6 removed what they called): `src/boundary/dma.cpp` (`esp_dma_utils.h` is gone;
   the DMA memory rule is rebuilt from `esp_ptr_dma_capable` and `esp_cache_get_alignment`) and `src/boundary/can.cpp`
@@ -51,7 +44,6 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
   joins the component's requirements. Host tests over an ESP-IDF 6 fake (`KB_FAKE_IDF_V6`: the node API, no
   `esp_dma_utils.h`): `kb_port_esp32_v6_tests`. CI builds `port_selftest` for ESP32-C6 and ESP32-S3 in the
   `espressif/idf:v6.1.1` container (`targets-idf6`). Nothing of the v6 path has run on hardware.
-
 - `NvsBlobStore` (`nvs_blob_store.hpp`, docs/peripherals/nvs-blob-store.md): records that survive a reset in the
   ESP-IDF non-volatile storage, as `kb::iface::BlobStore` (kb-core ADR-0042). One NVS blob per key (NVS key `k` and
   four hex digits) and one marker entry per written key (`m` and the same digits, a u8) in one namespace of one
@@ -78,6 +70,25 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
   boot for the whole port), `Restart()` over `esp_restart()` and the die temperature in thousandths of a degree
   Celsius over `temperature_sensor` (`Unsupported` on a chip without it). Not yet compiled against real ESP-IDF
   headers or run on a chip; see "What is not verified" on the page.
+
+### Changed
+
+- **The pinned ESP-IDF is v5.5.7** (was v5.5.6): the CI containers of the ESP32 builds and of the target checks, by
+  digest. It has Mbed TLS 3.6.8, which fixes 19 security advisories of 3.6.7, and the compiler GCC 14.4.0 (was
+  14.2.0). The SDK sources that this port relies on were compared: no code of the port changes. One thing in
+  docs/peripherals/nvs-blob-store.md does: NVS skips an equal write for records of more than one chunk only since v5.5.7.
+- kb-core now lives in `kokeb-labs-platform`: `tools/kb_core_snapshot.py` and the docs name that address. The lock
+  keeps the old one until the next `--update`; GitHub redirects it.
+- The pinned kb-core copy moves from v0.1.0-rc.3 to v0.1.0-rc.4 (the `BlobStore` and `CanController` contracts,
+  ADR-0042).
+
+## [0.1.0-rc.2]
+
+Tagged without a changelog section of its own; these entries, written down when v0.1.0-rc.3 was prepared, are those
+that the changelog of v0.1.0-rc.2 already listed and that are not in v0.1.0-rc.1.
+
+### Added
+
 - `kb_port_irq_save()` and `kb_port_irq_restore()` (`src/boundary/irq.cpp`): the interrupt-mask pair that kb-core's
   read-modify-write helpers need on a core without atomic instructions (kb-core ADR-0039; ESP32-C3), over
   `portSET_INTERRUPT_MASK_FROM_ISR` and `portCLEAR_INTERRUPT_MASK_FROM_ISR`, in IRAM, defined on every target. Host
@@ -107,13 +118,14 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 - The DMA bench kit: the apps `dma_spi_bench` and `dma_adc_bench` in `tests/target/dma/` (built in CI for esp32c6,
   esp32s3 and esp32), the procedure for an ESP32-C6, an ESP32-S3 and an ESP32 devkit with wiring figures, the evidence
   form and the runs folder (`docs/assurance/bench/`).
+- `I2cConfig::stretch_limit_us`, per-call I2C timeouts, `I2cController::AllowNackProbe()` (the probe after a NACK
+  is now opt-in per address), a bus reset at `EnsureReady()`.
+- Pin claims across every peripheral; `OutputConfig::safe`; `InputConfig::foreign_isr_service_ok`;
+  `UartConfig::event_queue`; `AdcConfig::default_vref_mv`; `SpiDevice::ActualClockHz()`; `SpiStats::late`;
+  `SpiBusConfig::dma_buffer_bytes`, `SpiBus::MaxFrameBytes()`, `kSpiMaxFrameBytes`, `kSpiMaxDmaFrameBytes`.
+- CI calls ci-tools at a commit SHA and names the ESP-IDF image by digest.
 
 ### Changed
-
-- kb-core now lives in `kokeb-labs-platform`: `tools/kb_core_snapshot.py` and the docs name that address. The lock
-  keeps the old one until the next `--update`; GitHub redirects it.
-- The pinned kb-core copy moves from v0.1.0-rc.3 to v0.1.0-rc.4 (the `BlobStore` and `CanController` contracts,
-  ADR-0042).
 
 - The pinned kb-core copy is at kb-core's main at d4d8596 (was 3c42e5f, 31 commits earlier).
 - SPI with DMA: every DMA transaction carries `SPI_TRANS_DMA_BUFFER_ALIGN_MANUAL`, so ESP-IDF refuses instead of
@@ -125,7 +137,6 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
   in `Health().quarantined`.
 - The kb-core copy adds the `dma` part and its host model (`components/lib/dma/{CMakeLists.txt,inc,host}`);
   `tools/kb_core_snapshot.py` copies what kb-core's `tools/layout/layout.py vendor` lists.
-
 - The port stands alone: the pcal9555, tmc5160 and bno08x driver submodules, `drivers/drivers.lock.yml`, the pin-hygiene
   workflow and the driver examples are removed; the one example is `port_selftest` (it also brings up the I2C and SPI
   buses). Chip drivers are bound through the port in their own repositories.
@@ -139,6 +150,14 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
   `esp32_*_boundary.cpp`) are gone; `i2c_controller.cpp` is `i2c.cpp` and `spi_device.cpp` is `spi.cpp`.
   `tools/check_layout.py` (preflight and ctest) fails on a header without its source or a file that matches no
   header. No behaviour change; the MISRA records name the new files.
+- **Breaking:** an SPI frame is one transaction: at most `kSpiMaxFrameBytes` (64) without DMA and the host's
+  `dma_buffer_bytes` (at most `kSpiMaxDmaFrameBytes`, 4092) with DMA; longer frames are refused with
+  `InvalidArgument`. 0.1.0-rc.1 split longer frames into chip-select-held chunks. isf15acp4 (96-byte data
+  chunks) needs DMA or chunks of 60 bytes or less; bmp581 and bno08x over SPI need DMA.
+- **Breaking:** `SpiStats::rebuilds` is replaced by `SpiStats::late`; SPI clocks below 1 kHz are refused.
+- With DMA, an SPI host allocates its DMA buffer (twice `dma_buffer_bytes`) once in `EnsureReady()`.
+- The kb-core copy is kb-core `main`; `tools/kb_core_snapshot.py` refuses commits that are neither tagged nor on
+  kb-core's main branch.
 
 ### Fixed
 
@@ -165,26 +184,6 @@ All notable changes of port-esp32. The format follows Keep a Changelog; versions
 - UART: a full event queue is reported as lost events (`Overflow`, `kEventsLost`); `WaitTxDone()` takes the
   writer lock.
 - A failed RTOS lock creation fails `EnsureReady()`; `LogSink` refuses a null tag.
-
-### Added
-
-- `I2cConfig::stretch_limit_us`, per-call I2C timeouts, `I2cController::AllowNackProbe()` (the probe after a NACK
-  is now opt-in per address), a bus reset at `EnsureReady()`.
-- Pin claims across every peripheral; `OutputConfig::safe`; `InputConfig::foreign_isr_service_ok`;
-  `UartConfig::event_queue`; `AdcConfig::default_vref_mv`; `SpiDevice::ActualClockHz()`; `SpiStats::late`;
-  `SpiBusConfig::dma_buffer_bytes`, `SpiBus::MaxFrameBytes()`, `kSpiMaxFrameBytes`, `kSpiMaxDmaFrameBytes`.
-- CI calls ci-tools at a commit SHA and names the ESP-IDF image by digest.
-
-### Changed
-
-- **Breaking:** an SPI frame is one transaction: at most `kSpiMaxFrameBytes` (64) without DMA and the host's
-  `dma_buffer_bytes` (at most `kSpiMaxDmaFrameBytes`, 4092) with DMA; longer frames are refused with
-  `InvalidArgument`. 0.1.0-rc.1 split longer frames into chip-select-held chunks. isf15acp4 (96-byte data
-  chunks) needs DMA or chunks of 60 bytes or less; bmp581 and bno08x over SPI need DMA.
-- **Breaking:** `SpiStats::rebuilds` is replaced by `SpiStats::late`; SPI clocks below 1 kHz are refused.
-- With DMA, an SPI host allocates its DMA buffer (twice `dma_buffer_bytes`) once in `EnsureReady()`.
-- The kb-core copy is kb-core `main`; `tools/kb_core_snapshot.py` refuses commits that are neither tagged nor on
-  kb-core's main branch.
 
 ## [0.1.0-rc.1]
 
