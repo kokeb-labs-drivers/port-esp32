@@ -894,8 +894,30 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="[Unreleased]">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010-rc3---2027-01-01" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        [0.1.0-rc.3] - 2027-01-01
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[0.1.0-rc.3] - 2027-01-01">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#changed" class="md-nav__link">
@@ -908,8 +930,25 @@
   
 </li>
         
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010-rc2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        [0.1.0-rc.2]
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[0.1.0-rc.2]">
+      <ul class="md-nav__list">
+        
           <li class="md-nav__item">
-  <a href="#added" class="md-nav__link">
+  <a href="#added_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Added
@@ -935,28 +974,6 @@
     <span class="md-ellipsis">
       
         Fixed
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#added_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Added
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#changed_2" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Changed
       
     </span>
   </a>
@@ -1039,8 +1056,30 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="[Unreleased]">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010-rc3---2027-01-01" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        [0.1.0-rc.3] - 2027-01-01
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[0.1.0-rc.3] - 2027-01-01">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#added" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Added
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#changed" class="md-nav__link">
@@ -1053,8 +1092,25 @@
   
 </li>
         
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#010-rc2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        [0.1.0-rc.2]
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[0.1.0-rc.2]">
+      <ul class="md-nav__list">
+        
           <li class="md-nav__item">
-  <a href="#added" class="md-nav__link">
+  <a href="#added_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Added
@@ -1080,28 +1136,6 @@
     <span class="md-ellipsis">
       
         Fixed
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#added_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Added
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#changed_2" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Changed
       
     </span>
   </a>
@@ -1170,46 +1204,31 @@
 <p>All notable changes of port-esp32. The format follows Keep a Changelog; versions follow Semantic Versioning (before
 1.0 a minor version may break).</p>
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
-<h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>The pinned ESP-IDF is v5.5.7</strong> (was v5.5.6): the CI containers of the ESP32 builds and of the target checks, by
-  digest. It has Mbed TLS 3.6.8, which fixes 19 security advisories of 3.6.7, and the compiler GCC 14.4.0 (was
-  14.2.0). The SDK sources that this port relies on were compared: no code of the port changes. One thing in
-  docs/peripherals/nvs-blob-store.md does: NVS skips an equal write for records of more than one chunk only since v5.5.7.</li>
-</ul>
+<h2 id="010-rc3---2027-01-01">[0.1.0-rc.3] - 2027-01-01<a class="headerlink" href="#010-rc3---2027-01-01" title="Permanent link">&para;</a></h2>
+<p>Release candidate. Nothing new was verified on hardware: no bench run is recorded in
+<code>docs/assurance/bench/runs/</code>.</p>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
-<li>
-<p>The mutation testing job gates CI: a run fails below 80 % of the mutants killed (level <code>standard</code>; it was report
+<li>The mutation testing job gates CI: a run fails below 80 % of the mutants killed (level <code>standard</code>; it was report
   only). Mutants that cannot change behaviour are listed with their reason in <code>_config/mutation-equivalents.yml</code>. Host
   tests for the survivors: the public defaults and enumeration values, release paths, slot and device limits, the SPI
-  and ADC boundary results, and the settings handed to ESP-IDF, which the fake now records. No port code changed.</p>
-</li>
-<li>
-<p>Host tests at the limits and on the error paths, found through the mutation report: the inclusive limits of every
+  and ADC boundary results, and the settings handed to ESP-IDF, which the fake now records. No port code changed.</li>
+<li>Host tests at the limits and on the error paths, found through the mutation report: the inclusive limits of every
   configuration, the SPI call bound at exactly kMaxTimeout, the I2C NACK, ambiguous and timeout bands to the
   microsecond, the UART refill wait, the PWM one-bit frequency limit, the ADC stream lap threshold, the claim tables
   and caller records; the ESP-IDF fake now records the pulls, the SPI bus configuration, the ADC attenuation and the
-  UART driver's buffer and interrupt flags. No port code changed.</p>
-</li>
-<li>
-<p>CI quality gates: an SPDX SBOM with the vendored kb-core; mutation testing; libFuzzer targets for the
+  UART driver's buffer and interrupt flags. No port code changed.</li>
+<li>CI quality gates: an SPDX SBOM with the vendored kb-core; mutation testing; libFuzzer targets for the
   ADC result decoding and both CAN receive paths (<code>tests/fuzz</code>, replayed by CTest); MC/DC gated at 90 %;
   ThreadSanitizer on the host tests (<code>tools/tsan.sh</code>); a reproducible-build check of the ESP32-C6 binaries and size,
-  stack-frame and no-heap budgets of the port's objects (<code>tools/idf_checks.sh</code>, <code>KB_PORT_ESP32_STACK_USAGE</code>).</p>
-</li>
-<li>
-<p><code>gcovr.cfg</code> with <code>merge-mode-functions = separate</code>: coverage over the two test libraries that compile the v5.5 and the
+  stack-frame and no-heap budgets of the port's objects (<code>tools/idf_checks.sh</code>, <code>KB_PORT_ESP32_STACK_USAGE</code>).</li>
+<li><code>gcovr.cfg</code> with <code>merge-mode-functions = separate</code>: coverage over the two test libraries that compile the v5.5 and the
   v6 body of <code>can.cpp</code> and <code>dma.cpp</code> no longer aborts on a function that sits on two lines. Both bodies are counted
-  (<code>can.cpp</code>: 314 lines, 30 functions); the floors are unchanged.</p>
-</li>
-<li>
-<p><code>tools/check_layout.py</code> refuses a document that claims the port was verified on the bench while
+  (<code>can.cpp</code>: 314 lines, 30 functions); the floors are unchanged.</li>
+<li><code>tools/check_layout.py</code> refuses a document that claims the port was verified on the bench while
   <code>docs/assurance/bench/runs/</code> holds no run record; the docs claimed it for ESP-IDF v5.5 and its CAN path, and no run
-  has been recorded (they now say "pinned").</p>
-</li>
-<li>
-<p>ESP-IDF v6.1 support next to the pinned v5.5 (builds for ESP32-C6 and ESP32-S3 on v5.5.6 and v6.1.1). Two boundary
+  has been recorded (they now say "pinned").</li>
+<li>ESP-IDF v6.1 support next to the pinned v5.5 (builds for ESP32-C6 and ESP32-S3 on v5.5.6 and v6.1.1). Two boundary
   files branch on <code>ESP_IDF_VERSION</code> (v6 removed what they called): <code>src/boundary/dma.cpp</code> (<code>esp_dma_utils.h</code> is gone;
   the DMA memory rule is rebuilt from <code>esp_ptr_dma_capable</code> and <code>esp_cache_get_alignment</code>) and <code>src/boundary/can.cpp</code>
   (<code>driver/twai.h</code> is an <code>#error</code>; the CAN boundary uses the <code>esp_twai</code> node API, with a receive queue, counters and
@@ -1221,10 +1240,8 @@
   change; every semantic difference is in docs/peripherals/can.md ("ESP-IDF 6") and docs/dma.md. <code>esp_driver_twai</code>
   joins the component's requirements. Host tests over an ESP-IDF 6 fake (<code>KB_FAKE_IDF_V6</code>: the node API, no
   <code>esp_dma_utils.h</code>): <code>kb_port_esp32_v6_tests</code>. CI builds <code>port_selftest</code> for ESP32-C6 and ESP32-S3 in the
-  <code>espressif/idf:v6.1.1</code> container (<code>targets-idf6</code>). Nothing of the v6 path has run on hardware.</p>
-</li>
-<li>
-<p><code>NvsBlobStore</code> (<code>nvs_blob_store.hpp</code>, docs/peripherals/nvs-blob-store.md): records that survive a reset in the
+  <code>espressif/idf:v6.1.1</code> container (<code>targets-idf6</code>). Nothing of the v6 path has run on hardware.</li>
+<li><code>NvsBlobStore</code> (<code>nvs_blob_store.hpp</code>, docs/peripherals/nvs-blob-store.md): records that survive a reset in the
   ESP-IDF non-volatile storage, as <code>kb::iface::BlobStore</code> (kb-core ADR-0042). One NVS blob per key (NVS key <code>k</code> and
   four hex digits) and one marker entry per written key (<code>m</code> and the same digits, a u8) in one namespace of one
   partition, the record bytes as given; a static table of keys with their capacities and a static read-back buffer,
@@ -1240,8 +1257,7 @@
   at every flash transition of a write and an erase, the gate ask, size limits, the marker, a damaged blob, NVS
   not initialised, a full partition, every NVS error at every step, and the kb-core <code>BlobStore</code> scenario run on
   this store and on <code>FakeBlobStore</code>. The self-test example keeps a boot counter in it. <code>nvs_flash</code> is a required
-  component.</p>
-</li>
+  component.</li>
 <li><code>Watchdog</code> (<code>watchdog.hpp</code>, docs/peripherals/watchdog-system.md): the ESP-IDF task watchdog as <code>kb::iface::Watchdog</code>.
   <code>Arm()</code> sets the timeout (panic on a missed kick) and subscribes the calling task, <code>Kick()</code> is refused and counted
   before a successful <code>Arm()</code> (nothing is called) and from a task the TWDT does not watch; the armed phase and window
@@ -1251,6 +1267,23 @@
   boot for the whole port), <code>Restart()</code> over <code>esp_restart()</code> and the die temperature in thousandths of a degree
   Celsius over <code>temperature_sensor</code> (<code>Unsupported</code> on a chip without it). Not yet compiled against real ESP-IDF
   headers or run on a chip; see "What is not verified" on the page.</li>
+</ul>
+<h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>The pinned ESP-IDF is v5.5.7</strong> (was v5.5.6): the CI containers of the ESP32 builds and of the target checks, by
+  digest. It has Mbed TLS 3.6.8, which fixes 19 security advisories of 3.6.7, and the compiler GCC 14.4.0 (was
+  14.2.0). The SDK sources that this port relies on were compared: no code of the port changes. One thing in
+  docs/peripherals/nvs-blob-store.md does: NVS skips an equal write for records of more than one chunk only since v5.5.7.</li>
+<li>kb-core now lives in <code>kokeb-labs-platform</code>: <code>tools/kb_core_snapshot.py</code> and the docs name that address. The lock
+  keeps the old one until the next <code>--update</code>; GitHub redirects it.</li>
+<li>The pinned kb-core copy moves from v0.1.0-rc.3 to v0.1.0-rc.4 (the <code>BlobStore</code> and <code>CanController</code> contracts,
+  ADR-0042).</li>
+</ul>
+<h2 id="010-rc2">[0.1.0-rc.2]<a class="headerlink" href="#010-rc2" title="Permanent link">&para;</a></h2>
+<p>Tagged without a changelog section of its own; these entries, written down when v0.1.0-rc.3 was prepared, are those
+that the changelog of v0.1.0-rc.2 already listed and that are not in v0.1.0-rc.1.</p>
+<h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
+<ul>
 <li><code>kb_port_irq_save()</code> and <code>kb_port_irq_restore()</code> (<code>src/boundary/irq.cpp</code>): the interrupt-mask pair that kb-core's
   read-modify-write helpers need on a core without atomic instructions (kb-core ADR-0039; ESP32-C3), over
   <code>portSET_INTERRUPT_MASK_FROM_ISR</code> and <code>portCLEAR_INTERRUPT_MASK_FROM_ISR</code>, in IRAM, defined on every target. Host
@@ -1280,18 +1313,16 @@
 <li>The DMA bench kit: the apps <code>dma_spi_bench</code> and <code>dma_adc_bench</code> in <code>tests/target/dma/</code> (built in CI for esp32c6,
   esp32s3 and esp32), the procedure for an ESP32-C6, an ESP32-S3 and an ESP32 devkit with wiring figures, the evidence
   form and the runs folder (<code>docs/assurance/bench/</code>).</li>
+<li><code>I2cConfig::stretch_limit_us</code>, per-call I2C timeouts, <code>I2cController::AllowNackProbe()</code> (the probe after a NACK
+  is now opt-in per address), a bus reset at <code>EnsureReady()</code>.</li>
+<li>Pin claims across every peripheral; <code>OutputConfig::safe</code>; <code>InputConfig::foreign_isr_service_ok</code>;
+  <code>UartConfig::event_queue</code>; <code>AdcConfig::default_vref_mv</code>; <code>SpiDevice::ActualClockHz()</code>; <code>SpiStats::late</code>;
+  <code>SpiBusConfig::dma_buffer_bytes</code>, <code>SpiBus::MaxFrameBytes()</code>, <code>kSpiMaxFrameBytes</code>, <code>kSpiMaxDmaFrameBytes</code>.</li>
+<li>CI calls ci-tools at a commit SHA and names the ESP-IDF image by digest.</li>
 </ul>
 <h3 id="changed_1">Changed<a class="headerlink" href="#changed_1" title="Permanent link">&para;</a></h3>
 <ul>
-<li>kb-core now lives in <code>kokeb-labs-platform</code>: <code>tools/kb_core_snapshot.py</code> and the docs name that address. The lock
-  keeps the old one until the next <code>--update</code>; GitHub redirects it.</li>
-<li>
-<p>The pinned kb-core copy moves from v0.1.0-rc.3 to v0.1.0-rc.4 (the <code>BlobStore</code> and <code>CanController</code> contracts,
-  ADR-0042).</p>
-</li>
-<li>
-<p>The pinned kb-core copy is at kb-core's main at d4d8596 (was 3c42e5f, 31 commits earlier).</p>
-</li>
+<li>The pinned kb-core copy is at kb-core's main at d4d8596 (was 3c42e5f, 31 commits earlier).</li>
 <li>SPI with DMA: every DMA transaction carries <code>SPI_TRANS_DMA_BUFFER_ALIGN_MANUAL</code>, so ESP-IDF refuses instead of
   allocating a bounce buffer; nothing is allocated per transfer on any target. Breaking on the ESP32-P4: a DMA
   receive whose length is not a whole number of 64-byte cache lines is refused with <code>InvalidArgument</code> (before, ESP-IDF
@@ -1299,15 +1330,11 @@
 <li>SPI with DMA and no free DMA channel: <code>EnsureReady()</code> returns <code>Unsupported</code> (was <code>NoDevice</code>).</li>
 <li>The staging buffer of a host whose transaction never ended stays held until the host is torn down, and is counted
   in <code>Health().quarantined</code>.</li>
-<li>
-<p>The kb-core copy adds the <code>dma</code> part and its host model (<code>components/lib/dma/{CMakeLists.txt,inc,host}</code>);
-  <code>tools/kb_core_snapshot.py</code> copies what kb-core's <code>tools/layout/layout.py vendor</code> lists.</p>
-</li>
-<li>
-<p>The port stands alone: the pcal9555, tmc5160 and bno08x driver submodules, <code>drivers/drivers.lock.yml</code>, the pin-hygiene
+<li>The kb-core copy adds the <code>dma</code> part and its host model (<code>components/lib/dma/{CMakeLists.txt,inc,host}</code>);
+  <code>tools/kb_core_snapshot.py</code> copies what kb-core's <code>tools/layout/layout.py vendor</code> lists.</li>
+<li>The port stands alone: the pcal9555, tmc5160 and bno08x driver submodules, <code>drivers/drivers.lock.yml</code>, the pin-hygiene
   workflow and the driver examples are removed; the one example is <code>port_selftest</code> (it also brings up the I2C and SPI
-  buses). Chip drivers are bound through the port in their own repositories.</p>
-</li>
+  buses). Chip drivers are bound through the port in their own repositories.</li>
 <li>The kb-core copy follows kb-core's <code>components/</code> layout (kb-core <code>main</code> at 2976aaf: <code>lib/</code> -&gt; <code>components/lib/</code>,
   the host RTOS backend in <code>components/ports/host/</code>, plus <code>tools/layout/paths.yml</code>, which kb-core's CMake reads); 65 files
   in the lock.</li>
@@ -1318,6 +1345,14 @@
   <code>esp32_*_boundary.cpp</code>) are gone; <code>i2c_controller.cpp</code> is <code>i2c.cpp</code> and <code>spi_device.cpp</code> is <code>spi.cpp</code>.
   <code>tools/check_layout.py</code> (preflight and ctest) fails on a header without its source or a file that matches no
   header. No behaviour change; the MISRA records name the new files.</li>
+<li><strong>Breaking:</strong> an SPI frame is one transaction: at most <code>kSpiMaxFrameBytes</code> (64) without DMA and the host's
+  <code>dma_buffer_bytes</code> (at most <code>kSpiMaxDmaFrameBytes</code>, 4092) with DMA; longer frames are refused with
+  <code>InvalidArgument</code>. 0.1.0-rc.1 split longer frames into chip-select-held chunks. isf15acp4 (96-byte data
+  chunks) needs DMA or chunks of 60 bytes or less; bmp581 and bno08x over SPI need DMA.</li>
+<li><strong>Breaking:</strong> <code>SpiStats::rebuilds</code> is replaced by <code>SpiStats::late</code>; SPI clocks below 1 kHz are refused.</li>
+<li>With DMA, an SPI host allocates its DMA buffer (twice <code>dma_buffer_bytes</code>) once in <code>EnsureReady()</code>.</li>
+<li>The kb-core copy is kb-core <code>main</code>; <code>tools/kb_core_snapshot.py</code> refuses commits that are neither tagged nor on
+  kb-core's main branch.</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
@@ -1344,26 +1379,6 @@
 <li>UART: a full event queue is reported as lost events (<code>Overflow</code>, <code>kEventsLost</code>); <code>WaitTxDone()</code> takes the
   writer lock.</li>
 <li>A failed RTOS lock creation fails <code>EnsureReady()</code>; <code>LogSink</code> refuses a null tag.</li>
-</ul>
-<h3 id="added_1">Added<a class="headerlink" href="#added_1" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>I2cConfig::stretch_limit_us</code>, per-call I2C timeouts, <code>I2cController::AllowNackProbe()</code> (the probe after a NACK
-  is now opt-in per address), a bus reset at <code>EnsureReady()</code>.</li>
-<li>Pin claims across every peripheral; <code>OutputConfig::safe</code>; <code>InputConfig::foreign_isr_service_ok</code>;
-  <code>UartConfig::event_queue</code>; <code>AdcConfig::default_vref_mv</code>; <code>SpiDevice::ActualClockHz()</code>; <code>SpiStats::late</code>;
-  <code>SpiBusConfig::dma_buffer_bytes</code>, <code>SpiBus::MaxFrameBytes()</code>, <code>kSpiMaxFrameBytes</code>, <code>kSpiMaxDmaFrameBytes</code>.</li>
-<li>CI calls ci-tools at a commit SHA and names the ESP-IDF image by digest.</li>
-</ul>
-<h3 id="changed_2">Changed<a class="headerlink" href="#changed_2" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Breaking:</strong> an SPI frame is one transaction: at most <code>kSpiMaxFrameBytes</code> (64) without DMA and the host's
-  <code>dma_buffer_bytes</code> (at most <code>kSpiMaxDmaFrameBytes</code>, 4092) with DMA; longer frames are refused with
-  <code>InvalidArgument</code>. 0.1.0-rc.1 split longer frames into chip-select-held chunks. isf15acp4 (96-byte data
-  chunks) needs DMA or chunks of 60 bytes or less; bmp581 and bno08x over SPI need DMA.</li>
-<li><strong>Breaking:</strong> <code>SpiStats::rebuilds</code> is replaced by <code>SpiStats::late</code>; SPI clocks below 1 kHz are refused.</li>
-<li>With DMA, an SPI host allocates its DMA buffer (twice <code>dma_buffer_bytes</code>) once in <code>EnsureReady()</code>.</li>
-<li>The kb-core copy is kb-core <code>main</code>; <code>tools/kb_core_snapshot.py</code> refuses commits that are neither tagged nor on
-  kb-core's main branch.</li>
 </ul>
 <h2 id="010-rc1">[0.1.0-rc.1]<a class="headerlink" href="#010-rc1" title="Permanent link">&para;</a></h2>
 <p>First release candidate: kb-core's contracts over ESP-IDF v5.5 for the ESP32 family.</p>
